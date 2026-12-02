@@ -28,12 +28,8 @@ class WatchStateController(context: Context) {
 
     fun readState(): WatchState {
         if (isBedtimeEnabled()) return WatchState.Bedtime
-        val filter = notificationManager.currentInterruptionFilter
-        return if (filter in DND_FILTER_RANGE) {
-            WatchState.Dnd(filter)
-        } else {
-            WatchState.None
-        }
+        return WatchState.fromInterruptionFilter(notificationManager.currentInterruptionFilter)
+            ?: WatchState.None
     }
 
     fun applyState(target: WatchState, vibrate: Boolean) {
@@ -53,12 +49,10 @@ class WatchStateController(context: Context) {
             }
 
             is WatchState.Dnd -> {
-                val filter = target.filter.takeIf { it in DND_FILTER_RANGE }
-                    ?: NotificationManager.INTERRUPTION_FILTER_PRIORITY
                 if (isBedtimeEnabled()) {
                     setBedtimeEnabled(false)
                 }
-                setInterruptionFilter(filter)
+                setInterruptionFilter(target.filter)
             }
 
             WatchState.Bedtime -> {
@@ -76,48 +70,42 @@ class WatchStateController(context: Context) {
         }
     }
 
-    suspend fun reportCurrentState(targetNodeId: String? = null) {
+    suspend fun reportCurrentState() {
         val state = readState()
-        val data = WatchStateReport(state).toByteArray()
-        val messageClient = Wearable.getMessageClient(appContext)
-
-        val nodeIds = if (targetNodeId != null) {
-            listOf(targetNodeId)
-        } else {
-            try {
-                Wearable.getCapabilityClient(appContext)
-                    .getCapability(
-                        SyncConstants.DND_SYNC_CAPABILITY,
-                        CapabilityClient.FILTER_REACHABLE,
-                    )
-                    .await()
-                    .nodes
-                    .map { it.id }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error while searching reachable phone nodes", e)
-                return
-            }
+        val nodes = try {
+            Wearable.getCapabilityClient(appContext)
+                .getCapability(
+                    SyncConstants.DND_SYNC_CAPABILITY,
+                    CapabilityClient.FILTER_REACHABLE,
+                )
+                .await()
+                .nodes
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Error while searching reachable phone nodes", e)
+            return
         }
 
-        if (nodeIds.isEmpty()) {
+        if (nodes.isEmpty()) {
             Log.d(TAG, "No reachable phone nodes to report state $state")
             return
         }
 
-        for (nodeId in nodeIds) {
+        val data = WatchStateReport(state).toByteArray()
+        val messageClient = Wearable.getMessageClient(appContext)
+        for (node in nodes) {
             try {
                 val result = messageClient.sendMessage(
-                    nodeId,
+                    node.id,
                     SyncConstants.REPORT_STATE_PATH,
                     data,
                 ).await()
-                Log.d(TAG, "Reported state $state to $nodeId (result: $result)")
+                Log.d(TAG, "Reported state $state to ${node.id} (result: $result)")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Error reporting state $state to $nodeId", e)
+                Log.e(TAG, "Error reporting state $state to ${node.id}", e)
             }
         }
     }
@@ -168,8 +156,5 @@ class WatchStateController(context: Context) {
         private const val TAG = "WatchStateController"
         private const val SAMSUNG_BEDTIME_KEY = "setting_bedtime_mode_running_state"
         private const val STANDARD_BEDTIME_KEY = "bedtime_mode"
-
-        private val DND_FILTER_RANGE =
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY..NotificationManager.INTERRUPTION_FILTER_ALARMS
     }
 }

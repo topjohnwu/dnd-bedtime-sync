@@ -35,7 +35,9 @@ class SyncCoordinator private constructor(private val appContext: Context) {
 
     suspend fun onPhoneBedtimeChanged(active: Boolean) {
         mutex.withLock {
+            if (phoneBedtimeActive == active) return
             phoneBedtimeActive = active
+
             val prefs = preferencesRepository.getCurrent()
             if (!prefs.bedtimeSync) return
 
@@ -53,6 +55,8 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                 return
             }
 
+            val baseState = WatchState.fromInterruptionFilter(filter) ?: return
+
             val prefs = preferencesRepository.getCurrent()
             if (!prefs.dndSync) return
 
@@ -63,10 +67,10 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                 return
             }
 
-            val target = when {
-                filter in DND_FILTER_RANGE && prefs.dndAsBedtime -> WatchState.Bedtime
-                filter in DND_FILTER_RANGE -> WatchState.Dnd(filter)
-                else -> WatchState.None
+            val target = if (baseState is WatchState.Dnd && prefs.dndAsBedtime) {
+                WatchState.Bedtime
+            } else {
+                baseState
             }
             sendWatchState(target, prefs.watchVibrate)
         }
@@ -85,13 +89,11 @@ class SyncCoordinator private constructor(private val appContext: Context) {
 
             val targetPhoneFilter = when (watchState) {
                 WatchState.None -> NotificationManager.INTERRUPTION_FILTER_ALL
-                is WatchState.Dnd -> watchState.filter.takeIf { it in DND_FILTER_RANGE }
-                    ?: NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                is WatchState.Dnd -> watchState.filter
                 WatchState.Bedtime -> NotificationManager.INTERRUPTION_FILTER_PRIORITY
             }
 
-            val currentPhoneFilter = notificationManager.currentInterruptionFilter
-            if (currentPhoneFilter == targetPhoneFilter) {
+            if (notificationManager.currentInterruptionFilter == targetPhoneFilter) {
                 Log.d(TAG, "Phone DND already at $targetPhoneFilter for watch state $watchState")
                 return
             }
@@ -109,11 +111,11 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     }
 
     private suspend fun sendWatchState(target: WatchState, vibrate: Boolean) {
-        val capabilityInfo = try {
+        val connectedNodes = try {
             Wearable.getCapabilityClient(appContext).getCapability(
                 SyncConstants.DND_SYNC_CAPABILITY,
                 CapabilityClient.FILTER_REACHABLE,
-            ).await()
+            ).await().nodes
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -121,7 +123,6 @@ class SyncCoordinator private constructor(private val appContext: Context) {
             return
         }
 
-        val connectedNodes = capabilityInfo.nodes
         if (connectedNodes.isEmpty()) {
             Log.d(TAG, "No reachable watch nodes for sync capability")
             return
@@ -151,9 +152,6 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     companion object {
         private const val TAG = "SyncCoordinator"
         private const val ECHO_WINDOW_MS = 3_000L
-
-        private val DND_FILTER_RANGE =
-            NotificationManager.INTERRUPTION_FILTER_PRIORITY..NotificationManager.INTERRUPTION_FILTER_ALARMS
 
         @Volatile
         private var instance: SyncCoordinator? = null

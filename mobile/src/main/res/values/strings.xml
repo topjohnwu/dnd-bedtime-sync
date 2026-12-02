@@ -15,7 +15,7 @@
     <!-- Watch Preferences -->
     <string name="watch_sync_dnd_title">Sync DND state to phone</string>
     <string name="watch_vibrate_title">Vibrate on sync</string>
-    <string name="watch_vibrate_desc">If enabled, 1 small vibration for DND sync, 2 small vibrations for DND and Bedtime sync</string>
+    <string name="watch_vibrate_desc">If enabled, the watch vibrates whenever its mode is synced from the phone</string>
 
     <!-- Permission Preferences -->
     <string name="notifications_permission_title">Notification Permission</string>

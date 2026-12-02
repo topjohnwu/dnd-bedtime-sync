@@ -7,26 +7,9 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import it.silleellie.dndsync.shared.SyncConstants
 import it.silleellie.dndsync.shared.WatchStateReport
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class DNDSyncListenerService : WearableListenerService() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var syncCoordinator: SyncCoordinator
-
-    override fun onCreate() {
-        super.onCreate()
-        syncCoordinator = SyncCoordinator.getInstance(this)
-    }
-
-    override fun onDestroy() {
-        serviceScope.cancel()
-        super.onDestroy()
-    }
-
     override fun onMessageReceived(messageEvent: MessageEvent) {
         Log.d(TAG, "onMessageReceived: ${messageEvent.path}")
 
@@ -47,8 +30,12 @@ class DNDSyncListenerService : WearableListenerService() {
                     return
                 }
 
-                serviceScope.launch {
-                    syncCoordinator.onWatchStateReported(report.state)
+                // onMessageReceived already executes on Play Services' background handler thread.
+                // Blocking here ensures the short-lived WearableListenerService is not destroyed
+                // before the report is processed.
+                runBlocking {
+                    SyncCoordinator.getInstance(this@DNDSyncListenerService)
+                        .onWatchStateReported(report.state)
                 }
             }
 

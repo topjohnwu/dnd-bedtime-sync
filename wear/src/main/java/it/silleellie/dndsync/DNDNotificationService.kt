@@ -8,19 +8,23 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class DNDNotificationService : NotificationListenerService() {
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var stateController: WatchStateController
-    private var reportJob: Job? = null
     private var observerRegistered = false
 
-    private val bedtimeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+    private val reportRunnable = Runnable {
+        serviceScope.launch {
+            stateController.reportCurrentState()
+        }
+    }
+
+    private val bedtimeObserver = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean) {
             Log.d(TAG, "bedtime setting changed")
             scheduleStateReport()
@@ -34,20 +38,20 @@ class DNDNotificationService : NotificationListenerService() {
 
     override fun onDestroy() {
         unregisterBedtimeObserver()
+        mainHandler.removeCallbacks(reportRunnable)
         serviceScope.cancel()
         super.onDestroy()
     }
 
     override fun onListenerConnected() {
         Log.d(TAG, "listener connected")
-        running = true
         registerBedtimeObserver()
     }
 
     override fun onListenerDisconnected() {
         Log.d(TAG, "listener disconnected")
-        running = false
         unregisterBedtimeObserver()
+        mainHandler.removeCallbacks(reportRunnable)
     }
 
     override fun onInterruptionFilterChanged(interruptionFilter: Int) {
@@ -56,11 +60,8 @@ class DNDNotificationService : NotificationListenerService() {
     }
 
     private fun scheduleStateReport() {
-        reportJob?.cancel()
-        reportJob = serviceScope.launch {
-            delay(REPORT_DEBOUNCE_MS)
-            stateController.reportCurrentState()
-        }
+        mainHandler.removeCallbacks(reportRunnable)
+        mainHandler.postDelayed(reportRunnable, REPORT_DEBOUNCE_MS)
     }
 
     private fun registerBedtimeObserver() {
@@ -82,8 +83,5 @@ class DNDNotificationService : NotificationListenerService() {
     companion object {
         private const val TAG = "DNDNotificationService"
         private const val REPORT_DEBOUNCE_MS = 250L
-
-        var running: Boolean = false
-            private set
     }
 }

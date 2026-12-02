@@ -5,8 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission
-            android:name="android.permission.WRITE_SECURE_SETTINGS"
-            tools:ignore="ProtectedPermissions" />
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.type.watch" />
 
@@ -15,16 +15,14 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.DNDSync"
-        >
+        android:theme="@style/Theme.DNDSync">
+
         <activity
             android:name="it.silleellie.dndsync.MainActivity"
             android:exported="true"
-            android:taskAffinity=""
-            >
+            android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
@@ -32,17 +30,10 @@
         <uses-library
             android:name="com.google.android.wearable"
             android:required="false" />
-        <!--
-               Set to true if your app is Standalone, that is, it does not require the handheld
-               app to run.
-        -->
+
         <meta-data
             android:name="com.google.android.wearable.standalone"
             android:value="false" />
-
-        <meta-data
-            android:name="com.google.android.gms.version"
-            android:value="@integer/google_play_services_version" />
 
         <service
             android:name="it.silleellie.dndsync.DNDSyncListenerService"
@@ -50,23 +41,14 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-
                 <data
                     android:host="*"
                     android:path="/watch-set-state"
                     android:scheme="wear" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-
-                <data
-                    android:host="*"
-                    android:path="/watch-request-state"
-                    android:scheme="wear" />
-            </intent-filter>
         </service>
 
-        <!-- grant permission with: adb shell cmd notification allow_listener it.silleellie.dndsync/it.silleellie.dndsync.DNDNotificationService -->
+        <!-- Grant permission with: adb shell cmd notification allow_listener it.silleellie.dndsync/it.silleellie.dndsync.DNDNotificationService -->
         <service
             android:name="it.silleellie.dndsync.DNDNotificationService"
             android:enabled="true"
@@ -77,5 +59,4 @@
             </intent-filter>
         </service>
     </application>
-
 </manifest>

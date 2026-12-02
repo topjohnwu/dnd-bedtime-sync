@@ -210,9 +210,6 @@ fun MainScreen() {
                         onClick = {
                             coroutineScope.launch {
                                 isConnected = fetchPhoneConnected(context)
-                                if (!isConnected) {
-                                    sendHelpLinkToPhone(context)
-                                }
                             }
                         },
                     )
@@ -227,10 +224,10 @@ private fun StatusButton(
     title: String,
     isAvailable: Boolean,
     transformation: SurfaceTransformation,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
-    icon: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
 ) {
     val statusText = description ?: stringResource(
         if (isAvailable) R.string.granted else R.string.denied,
@@ -250,7 +247,7 @@ private fun StatusButton(
                 iconColor = MaterialTheme.colorScheme.onErrorContainer,
             )
         },
-        icon = icon?.let { iconContent -> { iconContent() } },
+        icon = { icon() },
         secondaryLabel = { Text(text = statusText) },
     ) {
         Text(text = title)
@@ -284,32 +281,32 @@ private suspend fun fetchPhoneConnected(context: Context): Boolean = try {
 private suspend fun sendHelpLinkToPhone(context: Context) {
     try {
         withContext(Dispatchers.IO) {
-            val capabilityInfo = Wearable.getCapabilityClient(context)
+            val nodes = Wearable.getCapabilityClient(context)
                 .getCapability(
                     SyncConstants.DND_SYNC_CAPABILITY,
                     CapabilityClient.FILTER_REACHABLE,
                 )
                 .await()
-            if (capabilityInfo.nodes.isEmpty()) {
-                throw IllegalStateException("No reachable nodes found")
+                .nodes
+            if (nodes.isEmpty()) {
+                throw IllegalStateException("No reachable phone nodes with sync capability")
             }
 
             val messageClient = Wearable.getMessageClient(context)
-            val connectedNodes = Wearable.getNodeClient(context).connectedNodes.await()
-            for (node in connectedNodes) {
+            for (node in nodes) {
                 val result = messageClient.sendMessage(
                     node.id,
                     SyncConstants.URL_OPEN_PATH,
                     byteArrayOf(),
                 ).await()
-                Log.d(TAG, "Message sent to ${node.id}: $result")
+                Log.d(TAG, "Help link message sent to ${node.id}: $result")
             }
         }
         Toast.makeText(context, "Link opened on phone", Toast.LENGTH_SHORT).show()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e(TAG, "Error sending message to phone", e)
+        Log.e(TAG, "Error sending help link to phone", e)
         Toast.makeText(context, "Error sending message", Toast.LENGTH_SHORT).show()
     }
 }

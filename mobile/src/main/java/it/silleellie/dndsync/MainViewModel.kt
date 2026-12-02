@@ -2,6 +2,7 @@ package it.silleellie.dndsync
 
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -31,11 +32,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         initialValue = SyncPreferences(),
     )
 
-    private val _dndPermissionGranted = MutableStateFlow(checkDndPermission())
-    val dndPermissionGranted: StateFlow<Boolean> = _dndPermissionGranted.asStateFlow()
-
-    private val _notificationState = MutableStateFlow(isNotificationListenerEnabled(app))
-    val notificationState: StateFlow<Boolean> = _notificationState.asStateFlow()
+    private val _hasNotificationAccess = MutableStateFlow(checkNotificationAccess())
+    val hasNotificationAccess: StateFlow<Boolean> = _hasNotificationAccess.asStateFlow()
 
     private val _connectivityState = MutableStateFlow(false)
     val connectivityState: StateFlow<Boolean> = _connectivityState.asStateFlow()
@@ -54,8 +52,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshStates() {
-        _dndPermissionGranted.value = checkDndPermission()
-        _notificationState.value = isNotificationListenerEnabled(app)
+        _hasNotificationAccess.value = checkNotificationAccess()
         viewModelScope.launch {
             updateConnectivityState()
         }
@@ -83,8 +80,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun requestNotificationPermission() {
-        _notificationState.value = isNotificationListenerEnabled(app)
-        if (!_notificationState.value) {
+        _hasNotificationAccess.value = checkNotificationAccess()
+        if (!_hasNotificationAccess.value) {
             val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
@@ -92,18 +89,19 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun isNotificationListenerEnabled(context: Context): Boolean {
-        val enabledListeners = Settings.Secure.getString(
-            context.contentResolver,
-            "enabled_notification_listeners",
-        )
-        return enabledListeners != null && enabledListeners.contains(context.packageName)
-    }
-
-    private fun checkDndPermission(): Boolean {
+    private fun checkNotificationAccess(): Boolean {
         val notificationManager =
             app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        return notificationManager.isNotificationPolicyAccessGranted
+        if (!notificationManager.isNotificationPolicyAccessGranted) return false
+
+        val enabledListeners = Settings.Secure.getString(
+            app.contentResolver,
+            "enabled_notification_listeners",
+        ) ?: return false
+
+        return enabledListeners.split(':').any { entry ->
+            ComponentName.unflattenFromString(entry)?.packageName == app.packageName
+        }
     }
 
     companion object {
