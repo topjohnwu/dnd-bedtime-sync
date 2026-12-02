@@ -1,293 +1,316 @@
 package it.silleellie.dndsync
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import androidx.compose.runtime.Composable
-import androidx.core.content.ContextCompat
-import android.Manifest
-import android.os.Looper
 import android.util.Log
 import android.widget.Toast
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.Icon
-import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Text
-import com.google.android.gms.tasks.Tasks
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.MessageClient
-import com.google.android.gms.wearable.Node
-import com.google.android.gms.wearable.PutDataMapRequest
-import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
-import com.google.android.horologist.annotations.ExperimentalHorologistApi
-import kotlinx.coroutines.CoroutineScope
+import it.silleellie.dndsync.shared.SyncConstants
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalHorologistApi::class)
 @Composable
-fun MainScreen(context: Context) {
-    var dndPermissionGranted = checkDNDPermission(context)
-    var secureSettingsPermissionGranted = checkSecureSettingsPermission(context)
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val state by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
+fun MainScreen() {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    var dndPermissionGranted by remember { mutableStateOf(checkDndPermission(context)) }
+    var secureSettingsPermissionGranted by remember {
+        mutableStateOf(checkSecureSettingsPermission(context))
+    }
     var isConnected by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state) {
-        dndPermissionGranted = checkDNDPermission(context)
+    fun refreshPermissions() {
+        dndPermissionGranted = checkDndPermission(context)
         secureSettingsPermissionGranted = checkSecureSettingsPermission(context)
-        val capabilityClient = Wearable.getCapabilityClient(context)
-        val capabilityInfo = capabilityClient
-            .getCapability("dnd_sync", CapabilityClient.FILTER_REACHABLE)
-            .await()
-        isConnected = capabilityInfo.nodes.isNotEmpty()
-
-        Wearable.getCapabilityClient(context).addListener(
-            {
-                isConnected = it.nodes.isNotEmpty()
-            },
-            "dnd_sync"
-        )
     }
 
-    Page {
-        item {
-            Text(
-                text = stringResource(R.string.permission_header),
-                style = MaterialTheme.typography.caption1
-            )
+    LifecycleResumeEffect(Unit) {
+        refreshPermissions()
+        val job = coroutineScope.launch {
+            isConnected = fetchPhoneConnected(context)
         }
-        item {
-            Spacer(Modifier.height(1.dp))
+        onPauseOrDispose {
+            job.cancel()
         }
-        item {
-            StatusItem(
-                stringResource(R.string.dnd_permission_title),
-                dndPermissionGranted,
-                context,
-                icon = {
-                    Icon(
-                        painter = painterResource(
-                            id = if (dndPermissionGranted) {
-                                R.drawable.do_not_disturb_on
-                            } else {
-                                R.drawable.do_not_disturb_off
-                            }
-                        ),
-                        contentDescription = if (isConnected) {
-                            stringResource(R.string.dnd_permission_allowed)
-                        } else {
-                            stringResource(R.string.dnd_permission_not_allowed)
-                        }
-                    )
-                }
+    }
+
+    DisposableEffect(context) {
+        val capabilityClient = Wearable.getCapabilityClient(context)
+        val listener = CapabilityClient.OnCapabilityChangedListener { info ->
+            isConnected = info.nodes.isNotEmpty()
+        }
+        capabilityClient.addListener(listener, SyncConstants.DND_SYNC_CAPABILITY)
+        onDispose {
+            capabilityClient.removeListener(listener, SyncConstants.DND_SYNC_CAPABILITY)
+        }
+    }
+
+    AppScaffold {
+        val listState = rememberTransformingLazyColumnState()
+        val transformationSpec = rememberTransformationSpec()
+
+        ScreenScaffold(scrollState = listState) { contentPadding ->
+            TransformingLazyColumn(
+                state = listState,
+                contentPadding = contentPadding,
+                modifier = Modifier.fillMaxSize(),
             ) {
-                dndPermissionGranted = checkDNDPermission(context)
-                secureSettingsPermissionGranted = checkSecureSettingsPermission(context)
-            }
-        }
-        item {
-            StatusItem(
-                stringResource(R.string.secure_settings_permission_title),
-                secureSettingsPermissionGranted,
-                context,
-                icon = {
-                    Icon(
-                        painter = painterResource(
-                            id = if (secureSettingsPermissionGranted) {
-                                R.drawable.lock
-                            } else {
-                                R.drawable.no_encryption
-                            }
-                        ),
-                        contentDescription = stringResource(R.string.secure_settings_permission_title)
-                    )
-                }
-            ) {
-                dndPermissionGranted = checkDNDPermission(context)
-                secureSettingsPermissionGranted = checkSecureSettingsPermission(context)
-            }
-        }
-        item {
-            StatusItem(
-                stringResource(R.string.phone_title),
-                isConnected,
-                context,
-                onPermissionClick = null,
-                description = stringResource(
-                    if (isConnected) {
-                        R.string.phone_connected
-                    } else {
-                        R.string.phone_not_connected
+                item {
+                    ListHeader(
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier.transformedHeight(this, transformationSpec),
+                    ) {
+                        Text(text = stringResource(R.string.permission_header))
                     }
-                ),
-                icon = {
-                    Icon(
-                        painter = painterResource(
-                            id = if (isConnected) {
-                                R.drawable.mobile_friendly
-                            } else {
-                                R.drawable.mobile_off
+                }
+
+                item {
+                    StatusButton(
+                        title = stringResource(R.string.dnd_permission_title),
+                        isAvailable = dndPermissionGranted,
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec),
+                        icon = {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (dndPermissionGranted) {
+                                        R.drawable.do_not_disturb_on
+                                    } else {
+                                        R.drawable.do_not_disturb_off
+                                    },
+                                ),
+                                contentDescription = stringResource(
+                                    if (dndPermissionGranted) {
+                                        R.string.dnd_permission_allowed
+                                    } else {
+                                        R.string.dnd_permission_not_allowed
+                                    },
+                                ),
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
+                            )
+                        },
+                        onClick = {
+                            refreshPermissions()
+                            if (!dndPermissionGranted) {
+                                coroutineScope.launch { sendHelpLinkToPhone(context) }
                             }
-                        ),
-                        contentDescription = if (isConnected) {
-                            stringResource(R.string.phone_connected)
-                        } else {
-                            stringResource(R.string.phone_not_connected)
-                        }
+                        },
                     )
                 }
-            )
+
+                item {
+                    StatusButton(
+                        title = stringResource(R.string.secure_settings_permission_title),
+                        isAvailable = secureSettingsPermissionGranted,
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec),
+                        icon = {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (secureSettingsPermissionGranted) {
+                                        R.drawable.lock
+                                    } else {
+                                        R.drawable.no_encryption
+                                    },
+                                ),
+                                contentDescription = stringResource(
+                                    if (secureSettingsPermissionGranted) {
+                                        R.string.secure_settings_permission_allowed
+                                    } else {
+                                        R.string.secure_settings_permission_not_allowed
+                                    },
+                                ),
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
+                            )
+                        },
+                        onClick = {
+                            refreshPermissions()
+                            if (!secureSettingsPermissionGranted) {
+                                coroutineScope.launch { sendHelpLinkToPhone(context) }
+                            }
+                        },
+                    )
+                }
+
+                item {
+                    StatusButton(
+                        title = stringResource(R.string.phone_title),
+                        isAvailable = isConnected,
+                        description = stringResource(
+                            if (isConnected) {
+                                R.string.phone_connected
+                            } else {
+                                R.string.phone_not_connected
+                            },
+                        ),
+                        transformation = SurfaceTransformation(transformationSpec),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec),
+                        icon = {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (isConnected) {
+                                        R.drawable.mobile_friendly
+                                    } else {
+                                        R.drawable.mobile_off
+                                    },
+                                ),
+                                contentDescription = stringResource(
+                                    if (isConnected) {
+                                        R.string.phone_connected
+                                    } else {
+                                        R.string.phone_not_connected
+                                    },
+                                ),
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
+                            )
+                        },
+                        onClick = {
+                            coroutineScope.launch {
+                                isConnected = fetchPhoneConnected(context)
+                                if (!isConnected) {
+                                    sendHelpLinkToPhone(context)
+                                }
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 }
 
-/**
- * Composable displaying the status of a permission.
- */
 @Composable
-fun StatusItem(
+private fun StatusButton(
     title: String,
     isAvailable: Boolean,
-    context: Context,
+    transformation: SurfaceTransformation,
+    modifier: Modifier = Modifier,
     description: String? = null,
-    icon: @Composable (() -> Unit)? = null,
-    onPermissionClick: (() -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val color = if (isAvailable) {
-        MaterialTheme.colors.onSurface
-    } else {
-        MaterialTheme.colors.error
-    }
-
-    Chip(
-        modifier = Modifier
-            .fillMaxWidth(),
-        onClick = {
-            onPermissionClick?.invoke()
-            if (!isAvailable) {
-                sendMessageToPhone(coroutineScope, context)
-            }
-        },
-        label = {
-            Text(
-                text = title,
-                color = MaterialTheme.colors.onSurface
-            )
-        },
-        secondaryLabel = {
-            Text(
-                text = description ?: stringResource(
-                    if (isAvailable) {
-                        R.string.granted
-                    } else {
-                        R.string.denied
-                    }
-                )
-            )
-        },
-        icon = {
-            if(icon != null){
-                icon()
-            } else {
-                Icon(
-                    painter = painterResource(
-                        id = if (isAvailable) {
-                            R.drawable.check
-                        } else {
-                            R.drawable.error
-                        }
-                    ),
-                    contentDescription = if (isAvailable) {
-                        "Available"
-                    } else {
-                        "Unavailable"
-                    },
-                    tint = color
-                )
-            }
-        },
-        colors = ChipDefaults.secondaryChipColors()
+    val statusText = description ?: stringResource(
+        if (isAvailable) R.string.granted else R.string.denied,
     )
+
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier,
+        transformation = transformation,
+        colors = if (isAvailable) {
+            ButtonDefaults.filledTonalButtonColors()
+        } else {
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                secondaryContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                iconColor = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        },
+        icon = icon?.let { iconContent -> { iconContent() } },
+        secondaryLabel = { Text(text = statusText) },
+    ) {
+        Text(text = title)
+    }
 }
 
-fun checkDNDPermission(context: Context): Boolean {
-    val mNotificationManager =
-        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager;
-    val allowed = mNotificationManager.isNotificationPolicyAccessGranted;
-    return allowed;
+private fun checkDndPermission(context: Context): Boolean {
+    val notificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    return notificationManager.isNotificationPolicyAccessGranted
 }
 
-fun checkSecureSettingsPermission(context: Context): Boolean {
-    return ContextCompat.checkSelfPermission(
+private fun checkSecureSettingsPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(
         context,
-        Manifest.permission.WRITE_SECURE_SETTINGS
-    ) == PackageManager.PERMISSION_GRANTED;
+        Manifest.permission.WRITE_SECURE_SETTINGS,
+    ) == PackageManager.PERMISSION_GRANTED
+
+private suspend fun fetchPhoneConnected(context: Context): Boolean = try {
+    val capabilityInfo = Wearable.getCapabilityClient(context)
+        .getCapability(SyncConstants.DND_SYNC_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
+        .await()
+    capabilityInfo.nodes.isNotEmpty()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Log.e(TAG, "Error checking phone connectivity", e)
+    false
 }
 
-/**
- * Sends a link to the phone (using Play Services Message Client) to learn how to enable permissions using ADB.
- */
-fun sendMessageToPhone(coroutineScope: CoroutineScope, context: Context) {
-    coroutineScope.launch(Dispatchers.IO) {
-        try {
-            val capabilityClient = Wearable.getCapabilityClient(context)
-            Log.d("sendMessageToPhone", "Getting capability")
-            val capabilityInfo = capabilityClient
-                .getCapability("dnd_sync", CapabilityClient.FILTER_REACHABLE)
+private suspend fun sendHelpLinkToPhone(context: Context) {
+    try {
+        withContext(Dispatchers.IO) {
+            val capabilityInfo = Wearable.getCapabilityClient(context)
+                .getCapability(
+                    SyncConstants.DND_SYNC_CAPABILITY,
+                    CapabilityClient.FILTER_REACHABLE,
+                )
                 .await()
             if (capabilityInfo.nodes.isEmpty()) {
                 throw IllegalStateException("No reachable nodes found")
             }
 
             val messageClient = Wearable.getMessageClient(context)
-            val messagePath = "/open_link"
-            val messagePayload = byteArrayOf()
-
-            Log.d("sendMessageToPhone", "Sending message")
-            // Send the message and wait for the result
-            getNodes(context).map {
-                val result = messageClient.sendMessage(it, messagePath, messagePayload)
-                    .await()
-                Log.d("sendMessageToPhone", "Message sent to ${it}: ${result.toString()}")
-            }
-
-            // Show toast on the main thread after successful message sending
-            launch(Dispatchers.Main) {
-                Toast.makeText(context, "Link opened on phone", Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: Exception) {
-            Log.e("sendMessageToPhone", "Error sending message", e)
-            launch(Dispatchers.Main) {
-                Toast.makeText(context, "Error sending message", Toast.LENGTH_SHORT).show()
+            val connectedNodes = Wearable.getNodeClient(context).connectedNodes.await()
+            for (node in connectedNodes) {
+                val result = messageClient.sendMessage(
+                    node.id,
+                    SyncConstants.URL_OPEN_PATH,
+                    byteArrayOf(),
+                ).await()
+                Log.d(TAG, "Message sent to ${node.id}: $result")
             }
         }
+        Toast.makeText(context, "Link opened on phone", Toast.LENGTH_SHORT).show()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "Error sending message to phone", e)
+        Toast.makeText(context, "Error sending message", Toast.LENGTH_SHORT).show()
     }
 }
 
-private fun pickBestNodeId(nodes: Set<Node>): String? {
-    if (nodes.isEmpty()) return null
-    // Find a nearby node or pick one arbitrarily.
-    return nodes.firstOrNull { it.isNearby }?.id ?: nodes.firstOrNull()?.id
-}
-
-private fun getNodes(context: Context): Collection<String> {
-    return Tasks.await(Wearable.getNodeClient(context).connectedNodes).map { it.id }
-}
+private const val TAG = "MainScreen"

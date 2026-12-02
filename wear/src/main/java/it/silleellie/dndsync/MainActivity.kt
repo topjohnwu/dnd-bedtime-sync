@@ -1,34 +1,22 @@
 package it.silleellie.dndsync
 
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.colorResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.wear.compose.material.Colors
-import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material3.ColorScheme
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.dynamicColorScheme
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
         setContent {
-            val wearColorPalette = Colors(
-                primary = colorResource(R.color.primaryColor),
-                primaryVariant = colorResource(R.color.primaryLightColor),
-                secondary = colorResource(R.color.secondaryColor),
-                secondaryVariant = colorResource(R.color.secondaryLightColor),
-                background = Color.Black,
-            )
-
-            MaterialTheme(
-                colors = wearColorPalette,
-            ) {
-                MainScreen(this@MainActivity)
+            val colorScheme = dynamicColorScheme(this) ?: ColorScheme()
+            MaterialTheme(colorScheme = colorScheme) {
+                MainScreen()
             }
         }
     }

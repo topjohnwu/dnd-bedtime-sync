@@ -1,12 +1,8 @@
-// Project-level build.gradle
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         google()
         mavenCentral()
-    }
-    plugins {
-        id 'org.jetbrains.kotlin.android' version '2.1.0' apply false // or your kotlin version
+        gradlePluginPortal()
     }
 }
 
@@ -19,6 +15,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "DNDSync"
-include ':mobile'
-include ':wear'
-include ':common'
+include(":mobile")
+include(":wear")
+include(":common")
