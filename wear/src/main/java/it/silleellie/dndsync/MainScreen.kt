@@ -37,6 +37,7 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
+import it.silleellie.dndsync.shared.R as SharedR
 import it.silleellie.dndsync.shared.SyncConstants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +113,7 @@ fun MainScreen() {
                             Icon(
                                 painter = painterResource(
                                     id = if (dndPermissionGranted) {
-                                        R.drawable.do_not_disturb_on
+                                        SharedR.drawable.do_not_disturb_on
                                     } else {
                                         R.drawable.do_not_disturb_off
                                     },

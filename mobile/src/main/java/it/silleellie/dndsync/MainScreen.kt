@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.silleellie.dndsync.shared.PreferenceKeys
+import it.silleellie.dndsync.shared.R as SharedR
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -144,7 +145,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     leadingText = R.string.sync_dnd_title,
                     icon = {
                         Icon(
-                            painter = painterResource(R.drawable.do_not_disturb_on),
+                            painter = painterResource(SharedR.drawable.do_not_disturb_on),
                             contentDescription = stringResource(R.string.sync_dnd_title),
                         )
                     },
@@ -186,7 +187,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     leadingText = R.string.watch_sync_dnd_title,
                     icon = {
                         Icon(
-                            painter = painterResource(R.drawable.do_not_disturb_on),
+                            painter = painterResource(SharedR.drawable.do_not_disturb_on),
                             contentDescription = stringResource(R.string.watch_sync_dnd_title),
                         )
                     },
