@@ -1,13 +1,12 @@
 package it.silleellie.dndsync
 
-import android.app.NotificationManager
 import android.content.Intent
 import android.util.Log
 import androidx.core.net.toUri
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WearSignal
+import it.silleellie.dndsync.shared.WatchStateReport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,11 +15,11 @@ import kotlinx.coroutines.launch
 
 class DNDSyncListenerService : WearableListenerService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var preferencesRepository: PreferencesRepository
+    private lateinit var syncCoordinator: SyncCoordinator
 
     override fun onCreate() {
         super.onCreate()
-        preferencesRepository = PreferencesRepository(this)
+        syncCoordinator = SyncCoordinator.getInstance(this)
     }
 
     override fun onDestroy() {
@@ -29,7 +28,7 @@ class DNDSyncListenerService : WearableListenerService() {
     }
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
-        Log.d(TAG, "onMessageReceived: $messageEvent")
+        Log.d(TAG, "onMessageReceived: ${messageEvent.path}")
 
         when {
             messageEvent.path.equals(SyncConstants.URL_OPEN_PATH, ignoreCase = true) -> {
@@ -40,40 +39,16 @@ class DNDSyncListenerService : WearableListenerService() {
                 startActivity(intent)
             }
 
-            messageEvent.path.equals(SyncConstants.DND_SYNC_MESSAGE_PATH, ignoreCase = true) -> {
-                val wearSignal = runCatching {
-                    WearSignal.fromByteArray(messageEvent.data)
+            messageEvent.path.equals(SyncConstants.REPORT_STATE_PATH, ignoreCase = true) -> {
+                val report = runCatching {
+                    WatchStateReport.fromByteArray(messageEvent.data)
                 }.getOrElse { e ->
-                    Log.e(TAG, "Failed to deserialize WearSignal", e)
+                    Log.e(TAG, "Failed to deserialize WatchStateReport", e)
                     return
                 }
 
-                val dndStateWear = wearSignal.dndState ?: return
-                Log.d(TAG, "dndStateWear: $dndStateWear")
-
-                val notificationManager =
-                    getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-                val currentDndState = notificationManager.currentInterruptionFilter
-
-                Log.d(TAG, "currentDndState: $currentDndState")
-                if (currentDndState !in 0..4) {
-                    Log.d(TAG, "Current DND state is not valid, should be in range [0,4]")
-                }
-
                 serviceScope.launch {
-                    val shouldSync = preferencesRepository.getCurrent().watchDndSync
-                    if (currentDndState != dndStateWear && shouldSync) {
-                        Log.d(
-                            TAG,
-                            "currentDndState != dndStateWear: $currentDndState != $dndStateWear",
-                        )
-                        if (notificationManager.isNotificationPolicyAccessGranted) {
-                            notificationManager.setInterruptionFilter(dndStateWear)
-                            Log.d(TAG, "DND set to $dndStateWear")
-                        } else {
-                            Log.d(TAG, "attempting to set DND but access not granted")
-                        }
-                    }
+                    syncCoordinator.onWatchStateReported(report.state)
                 }
             }
 

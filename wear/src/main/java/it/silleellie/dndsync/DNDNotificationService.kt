@@ -1,23 +1,39 @@
 package it.silleellie.dndsync
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.util.Log
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.Wearable
-import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WearSignal
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 class DNDNotificationService : NotificationListenerService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var stateController: WatchStateController
+    private var reportJob: Job? = null
+    private var observerRegistered = false
+
+    private val bedtimeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            Log.d(TAG, "bedtime setting changed")
+            scheduleStateReport()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        stateController = WatchStateController(this)
+    }
 
     override fun onDestroy() {
+        unregisterBedtimeObserver()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -25,62 +41,47 @@ class DNDNotificationService : NotificationListenerService() {
     override fun onListenerConnected() {
         Log.d(TAG, "listener connected")
         running = true
+        registerBedtimeObserver()
     }
 
     override fun onListenerDisconnected() {
         Log.d(TAG, "listener disconnected")
         running = false
+        unregisterBedtimeObserver()
     }
 
     override fun onInterruptionFilterChanged(interruptionFilter: Int) {
         Log.d(TAG, "interruption filter changed to $interruptionFilter")
+        scheduleStateReport()
+    }
 
-        // Preferences live on the mobile app, so always send the signal and let the phone
-        // decide whether to apply it.
-        serviceScope.launch {
-            sendDndSync(WearSignal.fromState(interruptionFilter))
+    private fun scheduleStateReport() {
+        reportJob?.cancel()
+        reportJob = serviceScope.launch {
+            delay(REPORT_DEBOUNCE_MS)
+            stateController.reportCurrentState()
         }
     }
 
-    private suspend fun sendDndSync(wearSignal: WearSignal) {
-        val capabilityInfo = try {
-            Wearable.getCapabilityClient(this).getCapability(
-                SyncConstants.DND_SYNC_CAPABILITY,
-                CapabilityClient.FILTER_REACHABLE,
-            ).await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error while searching reachable phone nodes", e)
-            return
-        }
+    private fun registerBedtimeObserver() {
+        if (observerRegistered) return
+        contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(stateController.bedtimeSettingKey),
+            false,
+            bedtimeObserver,
+        )
+        observerRegistered = true
+    }
 
-        val connectedNodes = capabilityInfo.nodes
-        if (connectedNodes.isEmpty()) {
-            Log.d(TAG, "Unable to retrieve node with sync capability!")
-            return
-        }
-
-        val data = wearSignal.toByteArray()
-        val messageClient = Wearable.getMessageClient(this)
-        for (node in connectedNodes) {
-            try {
-                val result = messageClient.sendMessage(
-                    node.id,
-                    SyncConstants.DND_SYNC_MESSAGE_PATH,
-                    data,
-                ).await()
-                Log.d(TAG, "message sent to ${node.id}: $result")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error while sending message to node ${node.id}", e)
-            }
-        }
+    private fun unregisterBedtimeObserver() {
+        if (!observerRegistered) return
+        contentResolver.unregisterContentObserver(bedtimeObserver)
+        observerRegistered = false
     }
 
     companion object {
         private const val TAG = "DNDNotificationService"
+        private const val REPORT_DEBOUNCE_MS = 250L
 
         var running: Boolean = false
             private set

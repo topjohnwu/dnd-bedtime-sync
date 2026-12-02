@@ -51,7 +51,7 @@
 
                 <data
                     android:host="*"
-                    android:path="/wear-dnd-sync"
+                    android:path="/watch-report-state"
                     android:scheme="wear" />
             </intent-filter>
             <intent-filter>
