@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.app.Application
 import android.app.NotificationManager
@@ -10,9 +10,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
-import it.silleellie.dndsync.shared.PreferenceKeys
-import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WearPeerClient
+import com.topjohnwu.dndsync.shared.PreferenceKeys
+import com.topjohnwu.dndsync.shared.SyncConstants
+import com.topjohnwu.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

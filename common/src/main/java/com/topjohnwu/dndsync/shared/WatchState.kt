@@ -1,4 +1,4 @@
-package it.silleellie.dndsync.shared
+package com.topjohnwu.dndsync.shared
 
 import android.app.NotificationManager
 

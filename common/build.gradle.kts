@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "it.silleellie.dndsync.shared"
+    namespace = "com.topjohnwu.dndsync.shared"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

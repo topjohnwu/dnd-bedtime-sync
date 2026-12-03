@@ -1,4 +1,4 @@
-package it.silleellie.dndsync.shared
+package com.topjohnwu.dndsync.shared
 
 enum class PreferenceKeys(val key: String, val defaultValue: Boolean = true) {
     WatchDndSync("watch_dnd_sync_key", false),

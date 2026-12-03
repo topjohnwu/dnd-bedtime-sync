@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.content.Intent
 import androidx.annotation.StringRes
@@ -46,8 +46,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import it.silleellie.dndsync.shared.PreferenceKeys
-import it.silleellie.dndsync.shared.R as SharedR
+import com.topjohnwu.dndsync.shared.PreferenceKeys
+import com.topjohnwu.dndsync.shared.R as SharedR
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)

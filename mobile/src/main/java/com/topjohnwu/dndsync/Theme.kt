@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme

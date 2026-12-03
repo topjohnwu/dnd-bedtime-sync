@@ -18,7 +18,7 @@
         android:theme="@style/Theme.DNDSync">
 
         <activity
-            android:name="it.silleellie.dndsync.MainActivity"
+            android:name="com.topjohnwu.dndsync.MainActivity"
             android:exported="true"
             android:taskAffinity="">
             <intent-filter>
@@ -36,7 +36,7 @@
             android:value="false" />
 
         <service
-            android:name="it.silleellie.dndsync.DNDSyncListenerService"
+            android:name="com.topjohnwu.dndsync.DNDSyncListenerService"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -55,9 +55,9 @@
             </intent-filter>
         </service>
 
-        <!-- Grant permission with: adb shell cmd notification allow_listener it.silleellie.dndsync/it.silleellie.dndsync.DNDNotificationService -->
+        <!-- Grant permission with: adb shell cmd notification allow_listener com.topjohnwu.dndsync/com.topjohnwu.dndsync.DNDNotificationService -->
         <service
-            android:name="it.silleellie.dndsync.DNDNotificationService"
+            android:name="com.topjohnwu.dndsync.DNDNotificationService"
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

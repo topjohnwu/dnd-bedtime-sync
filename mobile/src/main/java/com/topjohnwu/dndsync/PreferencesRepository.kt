@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
-import it.silleellie.dndsync.shared.PreferenceKeys
+import com.topjohnwu.dndsync.shared.PreferenceKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map

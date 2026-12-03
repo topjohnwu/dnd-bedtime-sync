@@ -37,8 +37,8 @@ Majority of the credits go to [@rhaeus](https://github.com/rhaeus) for the initi
 2. Install the mobile APK and grant Notification Listener and DND policy access via ADB (no UI navigation or Restricted Settings steps required):
    ```bash
    adb install dndsync-mobile.apk
-   adb shell cmd notification allow_listener it.silleellie.dndsync/it.silleellie.dndsync.DNDNotificationService
-   adb shell cmd notification allow_dnd it.silleellie.dndsync
+   adb shell cmd notification allow_listener com.topjohnwu.dndsync/com.topjohnwu.dndsync.DNDNotificationService
+   adb shell cmd notification allow_dnd com.topjohnwu.dndsync
    ```
 3. Disconnect your phone (and optionally disable **USB Debugging**).
 4. Open **DND Sync** and verify that **Notification Permission** shows **Notification access granted**.
@@ -56,8 +56,8 @@ Wear OS lacks UI screens for Notification Listener and Secure Settings permissio
 2. Install the Wear OS APK and grant the required permissions:
    ```bash
    adb install dndsync-wear.apk
-   adb shell cmd notification allow_listener it.silleellie.dndsync/it.silleellie.dndsync.DNDNotificationService
-   adb shell pm grant it.silleellie.dndsync android.permission.WRITE_SECURE_SETTINGS
+   adb shell cmd notification allow_listener com.topjohnwu.dndsync/com.topjohnwu.dndsync.DNDNotificationService
+   adb shell pm grant com.topjohnwu.dndsync android.permission.WRITE_SECURE_SETTINGS
    ```
    - `allow_listener` lets the watch app observe and change DND state.
    - `WRITE_SECURE_SETTINGS` lets the watch app toggle Bedtime mode via `Settings.Global`.

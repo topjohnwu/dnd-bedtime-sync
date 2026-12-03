@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.content.Intent
 import android.util.Log
@@ -7,8 +7,8 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
-import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WatchStateReport
+import com.topjohnwu.dndsync.shared.SyncConstants
+import com.topjohnwu.dndsync.shared.WatchStateReport
 import kotlinx.coroutines.runBlocking
 
 class DNDSyncListenerService : WearableListenerService() {

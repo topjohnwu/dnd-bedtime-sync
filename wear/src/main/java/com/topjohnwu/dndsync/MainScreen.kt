@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.Manifest
 import android.app.NotificationManager
@@ -36,9 +36,9 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
-import it.silleellie.dndsync.shared.R as SharedR
-import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WearPeerClient
+import com.topjohnwu.dndsync.shared.R as SharedR
+import com.topjohnwu.dndsync.shared.SyncConstants
+import com.topjohnwu.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

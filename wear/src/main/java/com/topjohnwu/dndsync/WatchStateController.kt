@@ -1,4 +1,4 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.app.NotificationManager
 import android.content.Context
@@ -9,10 +9,10 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
-import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WatchState
-import it.silleellie.dndsync.shared.WatchStateReport
-import it.silleellie.dndsync.shared.WearPeerClient
+import com.topjohnwu.dndsync.shared.SyncConstants
+import com.topjohnwu.dndsync.shared.WatchState
+import com.topjohnwu.dndsync.shared.WatchStateReport
+import com.topjohnwu.dndsync.shared.WearPeerClient
 
 class WatchStateController(context: Context) {
     private val appContext = context.applicationContext

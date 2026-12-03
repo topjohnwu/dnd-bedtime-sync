@@ -1,13 +1,13 @@
-package it.silleellie.dndsync
+package com.topjohnwu.dndsync
 
 import android.app.NotificationManager
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import it.silleellie.dndsync.shared.SetWatchState
-import it.silleellie.dndsync.shared.SyncConstants
-import it.silleellie.dndsync.shared.WatchState
-import it.silleellie.dndsync.shared.WearPeerClient
+import com.topjohnwu.dndsync.shared.SetWatchState
+import com.topjohnwu.dndsync.shared.SyncConstants
+import com.topjohnwu.dndsync.shared.WatchState
+import com.topjohnwu.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 

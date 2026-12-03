@@ -1,4 +1,4 @@
-package it.silleellie.dndsync.shared
+package com.topjohnwu.dndsync.shared
 
 object SyncConstants {
     const val DND_SYNC_CAPABILITY = "dnd_sync"

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "it.silleellie.dndsync"
+    namespace = "com.topjohnwu.dndsync"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "it.silleellie.dndsync"
+        applicationId = "com.topjohnwu.dndsync"
         minSdk = 30
         // Android 15 / Wear OS 6 (API 35+) restricts NotificationManager.setInterruptionFilter()
         // to an app-owned implicit AutomaticZenRule, preventing Phone -> Watch from turning off
