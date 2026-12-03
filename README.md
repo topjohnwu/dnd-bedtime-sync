@@ -32,7 +32,9 @@ This app synchronizes **Do Not Disturb** (_DND_) and **Bedtime mode** (from [Dig
 ### Phone
 
 <p float="left">
-  <img src="images/mobile.png" width="300" />
+  <img src="images/mobile.png" height="540" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="images/mobile_samsung.png" height="540" />
 </p>
 
 1. Enable **USB Debugging** in _Developer Options_ and connect your phone to your computer.
@@ -44,7 +46,9 @@ This app synchronizes **Do Not Disturb** (_DND_) and **Bedtime mode** (from [Dig
    ```
 3. Disconnect your phone (and optionally disable **USB Debugging**).
 4. Open **DND Sync** and verify that the status card shows **Watch connected** and **Ready to sync DND and Bedtime** (with no notification access warning banner).
-5. **Samsung devices (optional):** To also toggle Samsung **Sleep mode** from watch Bedtime changes, enable **Sync Bedtime to Sleep mode** (granting notification permission when prompted) and tap **Sleep ON** and **Sleep OFF** to import both trigger routines into Samsung Modes & Routines.
+5. **Samsung devices (optional):** To also toggle Samsung **Sleep mode** from watch Bedtime changes:
+   - Ensure **Sync Bedtime to Sleep mode** is enabled in **DND Sync** (granting notification permission if prompted), then tap **Sleep ON** and **Sleep OFF** to import both trigger routines into Samsung Modes & Routines.
+   - Enable **Notification access** for **Modes and Routines** so the imported `Notification received` routines can trigger. Modes and Routines will prompt you during import, or you can turn it on in **Settings → Apps → ⋮ (More options) → Special access → Notification access → Modes and Routines**.
 
 ### Watch
 
@@ -78,12 +82,9 @@ All settings are configured in the mobile app:
 
 ### Watch to Phone
 
-- **Sync DND to phone:** Mirror watch Do Not Disturb and Bedtime changes to phone DND.
-
-### Samsung Modes & Routines _(Samsung devices only)_
-
-- **Sync Bedtime to Sleep mode:** Trigger Samsung Sleep mode via silent, local-only notifications when watch Bedtime changes.
-- **Import trigger routines (`Sleep ON` / `Sleep OFF`):** Generate and open the two `.rtn` routine files in Samsung Modes & Routines so triggers take effect.
+- **Sync DND to phone:** Mirror watch Do Not Disturb changes to phone DND.
+- **Sync Bedtime as DND** _(non-Samsung phones)_: Enable phone Do Not Disturb when watch Bedtime mode turns on.
+- **Sync Bedtime to Sleep mode** _(Samsung phones)_: Trigger Samsung Sleep mode via Modes & Routines when watch Bedtime changes, with inline **Sleep ON** / **Sleep OFF** routine import buttons once enabled.
 
 ## Developing
 

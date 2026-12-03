@@ -92,7 +92,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         viewModel.refreshStates()
         if (isGranted) {
             if (SamsungRoutineHelper.canPostTriggerNotifications(context)) {
-                viewModel.setPreference(PreferenceKeys.SamsungSleepSync, true)
+                viewModel.setPreference(PreferenceKeys.WatchBedtimeSync, true)
             } else {
                 SamsungRoutineHelper.openNotificationSettings(context)
             }
@@ -268,29 +268,28 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     checked = preferences.watchDndSync,
                     onCheckedChange = { viewModel.setPreference(PreferenceKeys.WatchDndSync, it) },
                     enabled = hasNotificationAccess,
-                    position = GroupPosition.Single,
+                    position = GroupPosition.Top,
                 )
-            }
 
-            if (viewModel.isSamsungRoutinesAvailable) {
-                fun importRoutine(enableSleep: Boolean) {
-                    coroutineScope.launch {
-                        if (!SamsungRoutineHelper.launchRoutineImport(context, enableSleep)) {
-                            Toast.makeText(
-                                context,
-                                R.string.samsung_import_routine_error,
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                if (viewModel.isSamsungRoutinesAvailable) {
+                    fun importRoutine(enableSleep: Boolean) {
+                        coroutineScope.launch {
+                            if (!SamsungRoutineHelper.launchRoutineImport(context, enableSleep)) {
+                                Toast.makeText(
+                                    context,
+                                    R.string.samsung_import_routine_error,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         }
                     }
-                }
 
-                PreferenceSection(title = R.string.samsung_routines_header) {
+                    val sleepSyncActive = preferences.watchBedtimeSync && canPostTriggerNotifications
                     SwitchSettingItem(
                         iconRes = R.drawable.bedtime,
                         titleRes = R.string.samsung_sleep_sync_title,
                         subtitleRes = R.string.samsung_sleep_sync_desc,
-                        checked = preferences.samsungSleepSync && canPostTriggerNotifications,
+                        checked = sleepSyncActive,
                         onCheckedChange = { enabled ->
                             if (enabled && !canPostTriggerNotifications) {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -303,15 +302,33 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                                     SamsungRoutineHelper.openNotificationSettings(context)
                                 }
                             } else {
-                                viewModel.setPreference(PreferenceKeys.SamsungSleepSync, enabled)
+                                viewModel.setPreference(PreferenceKeys.WatchBedtimeSync, enabled)
                             }
                         },
-                        position = GroupPosition.Top,
+                        position = if (sleepSyncActive) {
+                            GroupPosition.Middle
+                        } else {
+                            GroupPosition.Bottom
+                        },
                     )
-                    RoutineImportCard(
+                    AnimatedVisibility(visible = sleepSyncActive) {
+                        RoutineImportCard(
+                            position = GroupPosition.Bottom,
+                            onImportSleepOn = { importRoutine(enableSleep = true) },
+                            onImportSleepOff = { importRoutine(enableSleep = false) },
+                        )
+                    }
+                } else {
+                    SwitchSettingItem(
+                        iconRes = R.drawable.bedtime,
+                        titleRes = R.string.watch_bedtime_as_dnd_title,
+                        subtitleRes = R.string.watch_bedtime_as_dnd_desc,
+                        checked = preferences.watchBedtimeSync,
+                        onCheckedChange = {
+                            viewModel.setPreference(PreferenceKeys.WatchBedtimeSync, it)
+                        },
+                        enabled = hasNotificationAccess,
                         position = GroupPosition.Bottom,
-                        onImportSleepOn = { importRoutine(enableSleep = true) },
-                        onImportSleepOff = { importRoutine(enableSleep = false) },
                     )
                 }
             }
@@ -508,13 +525,12 @@ private fun PreferenceSection(
     }
 }
 
-private enum class GroupPosition { Single, Top, Middle, Bottom }
+private enum class GroupPosition { Top, Middle, Bottom }
 
 private fun groupShape(position: GroupPosition): RoundedCornerShape {
     val outer = 20.dp
     val inner = 4.dp
     return when (position) {
-        GroupPosition.Single -> RoundedCornerShape(outer)
         GroupPosition.Top -> RoundedCornerShape(
             topStart = outer,
             topEnd = outer,

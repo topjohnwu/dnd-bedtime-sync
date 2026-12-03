@@ -30,7 +30,7 @@ data class SyncPreferences(
     val bedtimeSync: Boolean = PreferenceKeys.BedtimeSync.defaultValue,
     val watchDndSync: Boolean = PreferenceKeys.WatchDndSync.defaultValue,
     val watchVibrate: Boolean = PreferenceKeys.WatchVibrate.defaultValue,
-    val samsungSleepSync: Boolean = PreferenceKeys.SamsungSleepSync.defaultValue,
+    val watchBedtimeSync: Boolean = PreferenceKeys.WatchBedtimeSync.defaultValue,
 )
 
 class PreferencesRepository(context: Context) {
@@ -47,8 +47,8 @@ class PreferencesRepository(context: Context) {
                 ?: PreferenceKeys.WatchDndSync.defaultValue,
             watchVibrate = prefs[PreferenceKeys.WatchVibrate.toKey()]
                 ?: PreferenceKeys.WatchVibrate.defaultValue,
-            samsungSleepSync = prefs[PreferenceKeys.SamsungSleepSync.toKey()]
-                ?: PreferenceKeys.SamsungSleepSync.defaultValue,
+            watchBedtimeSync = prefs[PreferenceKeys.WatchBedtimeSync.toKey()]
+                ?: PreferenceKeys.WatchBedtimeSync.defaultValue,
         )
     }
 

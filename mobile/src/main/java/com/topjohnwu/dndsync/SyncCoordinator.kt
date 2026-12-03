@@ -15,9 +15,12 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     private val preferencesRepository = PreferencesRepository(appContext)
     private val notificationManager =
         appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val useSamsungSleepRoutines =
+        SamsungRoutineHelper.isSamsungRoutinesAvailable(appContext)
     private val mutex = Mutex()
 
     private var phoneBedtimeActive = false
+    private var lastWatchState: WatchState? = null
     private var lastCommandedWatchState: WatchState? = null
     private var lastCommandedAtMs = 0L
     private var suppressedPhoneFilter: Int? = null
@@ -112,16 +115,16 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                 return
             }
 
+            val previousWatchState = lastWatchState
+            lastWatchState = watchState
             val prefs = preferencesRepository.getCurrent()
 
-            if (SamsungRoutineHelper.isSamsungDevice && prefs.samsungSleepSync) {
-                val samsungSleepActiveOrPending =
-                    SamsungRoutineHelper.isSamsungSleepModeActive(appContext) ||
-                        (suppressedPhoneBedtime == true && now < suppressedPhoneBedtimeUntilMs)
+            when (watchState) {
+                WatchState.Bedtime -> {
+                    pendingDndFilterAfterSleepOff = null
+                    if (!prefs.watchBedtimeSync) return
 
-                when (watchState) {
-                    WatchState.Bedtime -> {
-                        pendingDndFilterAfterSleepOff = null
+                    if (useSamsungSleepRoutines) {
                         if (SamsungRoutineHelper.isSamsungSleepModeActive(appContext)) {
                             Log.d(TAG, "Samsung Sleep mode already active")
                             phoneBedtimeActive = true
@@ -129,21 +132,18 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                         }
                         if (SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = true)) {
                             armRoutineSuppression(enableSleep = true, now = now)
-                            return
                         }
+                        return
                     }
 
-                    WatchState.None -> {
-                        pendingDndFilterAfterSleepOff = null
-                        if (samsungSleepActiveOrPending &&
-                            SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = false)
-                        ) {
-                            armRoutineSuppression(enableSleep = false, now = now)
-                            return
-                        }
-                    }
+                    applyPhoneDndFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY, now)
+                }
 
-                    is WatchState.Dnd -> {
+                is WatchState.Dnd -> {
+                    if (useSamsungSleepRoutines && prefs.watchBedtimeSync) {
+                        val samsungSleepActiveOrPending =
+                            SamsungRoutineHelper.isSamsungSleepModeActive(appContext) ||
+                                (suppressedPhoneBedtime == true && now < suppressedPhoneBedtimeUntilMs)
                         if (samsungSleepActiveOrPending &&
                             SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = false)
                         ) {
@@ -152,17 +152,40 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                                 if (prefs.watchDndSync) watchState.filter else null
                         }
                     }
+
+                    if (prefs.watchDndSync) {
+                        applyPhoneDndFilter(watchState.filter, now)
+                    } else if (!useSamsungSleepRoutines &&
+                        prefs.watchBedtimeSync &&
+                        previousWatchState == WatchState.Bedtime
+                    ) {
+                        applyPhoneDndFilter(NotificationManager.INTERRUPTION_FILTER_ALL, now)
+                    }
+                }
+
+                WatchState.None -> {
+                    pendingDndFilterAfterSleepOff = null
+                    if (useSamsungSleepRoutines && prefs.watchBedtimeSync) {
+                        val samsungSleepActiveOrPending =
+                            SamsungRoutineHelper.isSamsungSleepModeActive(appContext) ||
+                                (suppressedPhoneBedtime == true && now < suppressedPhoneBedtimeUntilMs)
+                        if (samsungSleepActiveOrPending &&
+                            SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = false)
+                        ) {
+                            armRoutineSuppression(enableSleep = false, now = now)
+                            return
+                        }
+                    }
+
+                    val clearFromDnd = prefs.watchDndSync && previousWatchState != WatchState.Bedtime
+                    val clearFromBedtime = !useSamsungSleepRoutines &&
+                        prefs.watchBedtimeSync &&
+                        previousWatchState !is WatchState.Dnd
+                    if (clearFromDnd || clearFromBedtime) {
+                        applyPhoneDndFilter(NotificationManager.INTERRUPTION_FILTER_ALL, now)
+                    }
                 }
             }
-
-            if (!prefs.watchDndSync) return
-
-            val targetPhoneFilter = when (watchState) {
-                WatchState.None -> NotificationManager.INTERRUPTION_FILTER_ALL
-                is WatchState.Dnd -> watchState.filter
-                WatchState.Bedtime -> NotificationManager.INTERRUPTION_FILTER_PRIORITY
-            }
-            applyPhoneDndFilter(targetPhoneFilter, now)
         }
     }
 
@@ -196,6 +219,7 @@ class SyncCoordinator private constructor(private val appContext: Context) {
             path = SyncConstants.SET_STATE_PATH,
             data = SetWatchState(state = target, vibrate = vibrate).toByteArray(),
             onBeforeSend = {
+                lastWatchState = target
                 lastCommandedWatchState = target
                 lastCommandedAtMs = SystemClock.elapsedRealtime()
             },

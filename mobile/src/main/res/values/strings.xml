@@ -17,7 +17,6 @@
     <!-- Section Headers -->
     <string name="phone_to_watch_header">Phone to Watch</string>
     <string name="watch_to_phone_header">Watch to Phone</string>
-    <string name="samsung_routines_header">Samsung Modes &amp; Routines</string>
 
     <!-- Phone to Watch -->
     <string name="sync_dnd_title">Sync DND to watch</string>
@@ -32,12 +31,14 @@
 
     <!-- Watch to Phone -->
     <string name="watch_sync_dnd_title">Sync DND to phone</string>
-    <string name="watch_sync_dnd_desc">Mirror watch Do Not Disturb and Bedtime changes to phone DND</string>
+    <string name="watch_sync_dnd_desc">Mirror watch Do Not Disturb changes to phone DND</string>
+    <string name="watch_bedtime_as_dnd_title">Sync Bedtime as DND</string>
+    <string name="watch_bedtime_as_dnd_desc">Enable phone Do Not Disturb when watch Bedtime mode turns on</string>
 
     <!-- Samsung Modes & Routines -->
     <string name="samsung_routine_channel_name">Samsung Sleep mode trigger</string>
     <string name="samsung_sleep_sync_title">Sync Bedtime to Sleep mode</string>
-    <string name="samsung_sleep_sync_desc">Trigger Samsung Sleep mode via silent notifications when watch Bedtime changes</string>
+    <string name="samsung_sleep_sync_desc">Trigger Samsung Sleep mode via Modes &amp; Routines when watch Bedtime changes</string>
     <string name="samsung_routines_import_title">Import trigger routines</string>
     <string name="samsung_routines_import_desc">Import both routines into Samsung Modes and Routines so triggers take effect</string>
     <string name="samsung_import_sleep_on_short">Sleep ON</string>
