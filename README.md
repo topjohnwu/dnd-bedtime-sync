@@ -1,30 +1,32 @@
 # DNDSync
 
-This app synchronizes **Do Not Disturb** (_DND_) and **Bedtime mode** from [Digital Wellbeing](https://play.google.com/store/apps/details?id=com.google.android.apps.wellbeing&hl=en_US) between an Android phone and a Wear OS watch.
+This app synchronizes **Do Not Disturb** (_DND_) and **Bedtime mode** (from [Digital Wellbeing](https://play.google.com/store/apps/details?id=com.google.android.apps.wellbeing&hl=en_US) or **Samsung Modes & Routines** Sleep mode) between an Android phone and a Wear OS watch.
 
 ### Features
 
-- **1-way or 2-way DND sync** (preserving _Priority only_, _Alarms only_, and _Total silence_ modes).
-- **Bedtime mode sync (Phone → Watch):** Automatically turns Bedtime mode on, pauses it, or turns it off on your watch to match Digital Wellbeing on your phone.
-- **Bedtime mode on DND:** Optionally activate Bedtime mode on your watch whenever DND is enabled on your phone (useful on phones without Digital Wellbeing).
-- **Watch → Phone sync:** Turning DND or Bedtime mode on/off on your watch can also toggle DND on your phone.
+| Mode | Phone → Watch | Watch → Phone |
+| --- | --- | --- |
+| **Do Not Disturb** | All phones | All phones |
+| **Bedtime / Sleep mode** | All phones | Samsung phones only _(via Modes & Routines)_ |
 
-Majority of the credits go to [@rhaeus](https://github.com/rhaeus) for the initial app and to [@DreadedLama](https://github.com/DreadedLama) for developing the Bedtime Mode implementation.
+- **Bidirectional DND sync:** Works in both directions on all phones, preserving _Priority only_, _Alarms only_, and _Total silence_ modes.
+- **Bedtime / Sleep mode sync:**
+  - **Samsung phones:** Full bidirectional sync. Phone → Watch observes Samsung Sleep mode directly, and Watch → Phone triggers Sleep mode through two preconfigured routines imported directly from the app into **Samsung Modes & Routines**.
+  - **Other Android phones:** One-way (**Phone → Watch**) via Digital Wellbeing Bedtime notifications (_enabled / paused / disabled_). Because Android/Digital Wellbeing provides no API to toggle phone Bedtime mode, toggling Bedtime mode on your watch can only toggle **phone DND** instead.
+- **Use Bedtime mode for DND:** Optionally enable Bedtime mode instead of DND on your watch whenever phone DND turns on.
 
 ### Confirmed Devices
 
 - Nothing Phone (1) (_Android 13_) paired with Galaxy Watch 4 (_40mm_, _Wear OS 4.0_)
 - OnePlus Nord N30 5G (_Android 14_) paired with Pixel Watch 1 (_Wear OS 5_)
-- Android emulator (_Android 15_) paired with Wear OS emulator (_Wear OS 5_)
+- Android emulator (_Android 17_) paired with Wear OS emulator (_Wear OS 7_)
 
 ## Setup
 
-**Installation and permission grants are done via ADB.**
-
 ### Prerequisites
 
-- Build the APKs yourself (see [Developing](#developing)) or download `dndsync-mobile.apk` and `dndsync-wear.apk`.
-- Keep Bedtime mode notifications enabled for Digital Wellbeing on your phone (_enabled by default_). The mobile app detects Bedtime mode via its notification because Digital Wellbeing has no public API.
+- Download `dndsync-mobile.apk` and `dndsync-wear.apk`.
+- Keep Bedtime mode notifications enabled for Digital Wellbeing on non-Samsung phones (_enabled by default_). The mobile app detects Digital Wellbeing Bedtime mode via its notification because Digital Wellbeing has no public API (on Samsung devices, it observes `Settings.Global` directly).
 - Have [Android Platform Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools) installed.
 
 ### Phone
@@ -34,17 +36,15 @@ Majority of the credits go to [@rhaeus](https://github.com/rhaeus) for the initi
 </p>
 
 1. Enable **USB Debugging** in _Developer Options_ and connect your phone to your computer.
-2. Install the mobile APK and grant Notification Listener and DND policy access via ADB (no UI navigation or Restricted Settings steps required):
+2. Install the mobile APK and grant Notification Listener and DND policy access via ADB:
    ```bash
-   adb install dndsync-mobile.apk
-   adb shell cmd notification allow_listener com.topjohnwu.dndsync/com.topjohnwu.dndsync.DNDNotificationService
+   adb install -g dndsync-mobile.apk
+   adb shell cmd notification allow_listener com.topjohnwu.dndsync/.DNDNotificationService
    adb shell cmd notification allow_dnd com.topjohnwu.dndsync
    ```
 3. Disconnect your phone (and optionally disable **USB Debugging**).
-4. Open **DND Sync** and verify that **Notification Permission** shows **Notification access granted**.
-
-> [!NOTE]
-> If you prefer granting Notification Access manually from the phone UI instead of ADB and the toggle is greyed out on Android 13+, go to **Settings → Apps → DND Sync → ⋮ (top right) → Allow restricted settings** first.
+4. Open **DND Sync** and verify that the status card shows **Watch connected** and **Ready to sync DND and Bedtime** (with no notification access warning banner).
+5. **Samsung devices (optional):** To also toggle Samsung **Sleep mode** from watch Bedtime changes, enable **Sync Bedtime to Sleep mode** (granting notification permission when prompted) and tap **Sleep ON** and **Sleep OFF** to import both trigger routines into Samsung Modes & Routines.
 
 ### Watch
 
@@ -55,12 +55,11 @@ Wear OS lacks UI screens for Notification Listener and Secure Settings permissio
 1. Connect your watch to your computer via ADB over Wi-Fi by following Google's official [Debug a Wear OS app over Wi-Fi](https://developer.android.com/training/wearables/get-started/debug-wifi) guide.
 2. Install the Wear OS APK and grant the required permissions:
    ```bash
-   adb install dndsync-wear.apk
-   adb shell cmd notification allow_listener com.topjohnwu.dndsync/com.topjohnwu.dndsync.DNDNotificationService
-   adb shell pm grant com.topjohnwu.dndsync android.permission.WRITE_SECURE_SETTINGS
+   adb install -g dndsync-wear.apk
+   adb shell cmd notification allow_listener com.topjohnwu.dndsync/.DNDNotificationService
    ```
+   - `-g` grants `WRITE_SECURE_SETTINGS` (so the watch app can toggle Bedtime mode via `Settings.Global`).
    - `allow_listener` lets the watch app observe and change DND state.
-   - `WRITE_SECURE_SETTINGS` lets the watch app toggle Bedtime mode via `Settings.Global`.
 3. Open **DNDSync** on the watch and confirm that **DND Permission** and **Secure Settings Permission** both show **Granted** (tap an item to refresh).
 
 > [!IMPORTANT]
@@ -70,16 +69,21 @@ Wear OS lacks UI screens for Notification Listener and Secure Settings permissio
 
 All settings are configured in the mobile app:
 
-### Phone preferences
+### Phone to Watch
 
-- **Sync DND state to watch:** Mirrors phone DND changes (including filter granularity) to the watch.
-- **Enable Bedtime mode on DND sync:** Activates Bedtime mode instead of DND on the watch whenever DND is turned on on the phone (useful on phones without Digital Wellbeing).
-- **Sync Bedtime mode to watch:** Mirrors Digital Wellbeing Bedtime mode (_enabled / paused / disabled_) from the phone to the watch.
+- **Sync DND to watch:** Mirror phone Do Not Disturb changes (including filter granularity) to your watch.
+- **Use Bedtime mode for DND:** Enable watch Bedtime mode instead of DND when phone DND turns on (useful on phones without Digital Wellbeing).
+- **Sync Bedtime to watch:** Mirror Digital Wellbeing Bedtime mode (_enabled / paused / disabled_) or Samsung Sleep mode from your phone to your watch.
+- **Vibrate watch on sync:** Vibrate the watch whenever its mode is updated from the phone.
 
-### Watch preferences
+### Watch to Phone
 
-- **Sync DND state to phone:** Mirrors DND (and Bedtime mode) changes from the watch to phone DND.
-- **Vibrate on sync:** Vibrates the watch whenever its mode is synced from the phone.
+- **Sync DND to phone:** Mirror watch Do Not Disturb and Bedtime changes to phone DND.
+
+### Samsung Modes & Routines _(Samsung devices only)_
+
+- **Sync Bedtime to Sleep mode:** Trigger Samsung Sleep mode via silent, local-only notifications when watch Bedtime changes.
+- **Import trigger routines (`Sleep ON` / `Sleep OFF`):** Generate and open the two `.rtn` routine files in Samsung Modes & Routines so triggers take effect.
 
 ## Developing
 
@@ -90,5 +94,13 @@ All settings are configured in the mobile app:
 - **Run Android Lint:** `./gradlew lint`
 - **Architecture:**
   - `:common`: Zero-dependency shared contract (`WatchState`, `SetWatchState`, `WatchStateReport`, shared icons and `wear.xml` capability).
-  - `:mobile`: Jetpack Compose Material 3 UI and `SyncCoordinator` (all sync policy and echo suppression).
+  - `:mobile`: Jetpack Compose Material 3 UI, `SyncCoordinator` (all sync policy and echo suppression), and Samsung `.rtn` routine generation/triggers.
   - `:wear`: Wear Compose Material 3 UI and stateless `WatchStateController` (reads/applies `None`, `Dnd(filter)`, `Bedtime`).
+
+## Credits
+
+- [@rhaeus](https://github.com/rhaeus) — initial DNDSync app
+- [@DreadedLama](https://github.com/DreadedLama) — Digital Wellbeing Bedtime mode implementation
+- [@Silleellie](https://github.com/Silleellie) — language-independent Bedtime detection, Pixel Watch support, and centralized settings
+- [@Turtlepaw](https://github.com/Turtlepaw) — Kotlin, Jetpack Compose, and Material 3 migration
+- [@topjohnwu](https://github.com/topjohnwu) — Samsung Modes & Routines integration and architecture/UI overhaul
