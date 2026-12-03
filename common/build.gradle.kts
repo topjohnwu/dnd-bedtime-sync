@@ -19,3 +19,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 }
+
+dependencies {
+    api(libs.kotlinx.coroutines.play.services)
+    api(libs.play.services.wearable)
+}

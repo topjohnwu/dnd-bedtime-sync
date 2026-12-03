@@ -6,21 +6,19 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import it.silleellie.dndsync.shared.PreferenceKeys
 import it.silleellie.dndsync.shared.SyncConstants
-import kotlinx.coroutines.CancellationException
+import it.silleellie.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val preferencesRepository = PreferencesRepository(app)
@@ -39,7 +37,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val connectivityState: StateFlow<Boolean> = _connectivityState.asStateFlow()
 
     private val capabilityListener = CapabilityClient.OnCapabilityChangedListener { info ->
-        _connectivityState.value = info.nodes.isNotEmpty()
+        if (info.nodes.isNotEmpty()) {
+            _connectivityState.value = true
+        } else {
+            viewModelScope.launch {
+                updateConnectivityState()
+            }
+        }
     }
 
     init {
@@ -59,18 +63,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun updateConnectivityState() {
-        try {
-            val capabilityInfo = capabilityClient.getCapability(
-                SyncConstants.DND_SYNC_CAPABILITY,
-                CapabilityClient.FILTER_REACHABLE,
-            ).await()
-            _connectivityState.value = capabilityInfo.nodes.isNotEmpty()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to query wearable connectivity state", e)
-            _connectivityState.value = false
-        }
+        _connectivityState.value = WearPeerClient.isPeerConnected(app)
     }
 
     fun setPreference(key: PreferenceKeys, value: Boolean) {
@@ -102,9 +95,5 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         return enabledListeners.split(':').any { entry ->
             ComponentName.unflattenFromString(entry)?.packageName == app.packageName
         }
-    }
-
-    companion object {
-        private const val TAG = "MainViewModel"
     }
 }

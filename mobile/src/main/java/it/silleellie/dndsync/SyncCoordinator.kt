@@ -4,15 +4,12 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.Wearable
 import it.silleellie.dndsync.shared.SetWatchState
 import it.silleellie.dndsync.shared.SyncConstants
 import it.silleellie.dndsync.shared.WatchState
-import kotlinx.coroutines.CancellationException
+import it.silleellie.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.tasks.await
 
 class SyncCoordinator private constructor(private val appContext: Context) {
     private val preferencesRepository = PreferencesRepository(appContext)
@@ -111,42 +108,15 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     }
 
     private suspend fun sendWatchState(target: WatchState, vibrate: Boolean) {
-        val connectedNodes = try {
-            Wearable.getCapabilityClient(appContext).getCapability(
-                SyncConstants.DND_SYNC_CAPABILITY,
-                CapabilityClient.FILTER_REACHABLE,
-            ).await().nodes
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error while searching reachable wear nodes", e)
-            return
-        }
-
-        if (connectedNodes.isEmpty()) {
-            Log.d(TAG, "No reachable watch nodes for sync capability")
-            return
-        }
-
-        lastCommandedWatchState = target
-        lastCommandedAtMs = SystemClock.elapsedRealtime()
-
-        val data = SetWatchState(state = target, vibrate = vibrate).toByteArray()
-        val messageClient = Wearable.getMessageClient(appContext)
-        for (node in connectedNodes) {
-            try {
-                val result = messageClient.sendMessage(
-                    node.id,
-                    SyncConstants.SET_STATE_PATH,
-                    data,
-                ).await()
-                Log.d(TAG, "Sent $target to node ${node.id} (result: $result)")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error sending $target to node ${node.id}", e)
-            }
-        }
+        WearPeerClient.sendMessage(
+            context = appContext,
+            path = SyncConstants.SET_STATE_PATH,
+            data = SetWatchState(state = target, vibrate = vibrate).toByteArray(),
+            onBeforeSend = {
+                lastCommandedWatchState = target
+                lastCommandedAtMs = SystemClock.elapsedRealtime()
+            },
+        )
     }
 
     companion object {

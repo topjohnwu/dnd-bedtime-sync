@@ -46,6 +46,13 @@
                     android:path="/watch-set-state"
                     android:scheme="wear" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/ping"
+                    android:scheme="wear" />
+            </intent-filter>
         </service>
 
         <!-- Grant permission with: adb shell cmd notification allow_listener it.silleellie.dndsync/it.silleellie.dndsync.DNDNotificationService -->

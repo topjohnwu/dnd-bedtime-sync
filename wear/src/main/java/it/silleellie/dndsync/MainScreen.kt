@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,10 +38,9 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import it.silleellie.dndsync.shared.R as SharedR
 import it.silleellie.dndsync.shared.SyncConstants
-import kotlinx.coroutines.CancellationException
+import it.silleellie.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -64,7 +62,7 @@ fun MainScreen() {
     LifecycleResumeEffect(Unit) {
         refreshPermissions()
         val job = coroutineScope.launch {
-            isConnected = fetchPhoneConnected(context)
+            isConnected = WearPeerClient.isPeerConnected(context)
         }
         onPauseOrDispose {
             job.cancel()
@@ -74,7 +72,13 @@ fun MainScreen() {
     DisposableEffect(context) {
         val capabilityClient = Wearable.getCapabilityClient(context)
         val listener = CapabilityClient.OnCapabilityChangedListener { info ->
-            isConnected = info.nodes.isNotEmpty()
+            if (info.nodes.isNotEmpty()) {
+                isConnected = true
+            } else {
+                coroutineScope.launch {
+                    isConnected = WearPeerClient.isPeerConnected(context)
+                }
+            }
         }
         capabilityClient.addListener(listener, SyncConstants.DND_SYNC_CAPABILITY)
         onDispose {
@@ -209,7 +213,7 @@ fun MainScreen() {
                         },
                         onClick = {
                             coroutineScope.launch {
-                                isConnected = fetchPhoneConnected(context)
+                                isConnected = WearPeerClient.isPeerConnected(context)
                             }
                         },
                     )
@@ -266,49 +270,10 @@ private fun checkSecureSettingsPermission(context: Context): Boolean =
         Manifest.permission.WRITE_SECURE_SETTINGS,
     ) == PackageManager.PERMISSION_GRANTED
 
-private suspend fun fetchPhoneConnected(context: Context): Boolean = try {
-    val capabilityInfo = Wearable.getCapabilityClient(context)
-        .getCapability(SyncConstants.DND_SYNC_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
-        .await()
-    capabilityInfo.nodes.isNotEmpty()
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    Log.e(TAG, "Error checking phone connectivity", e)
-    false
-}
-
 private suspend fun sendHelpLinkToPhone(context: Context) {
-    try {
-        withContext(Dispatchers.IO) {
-            val nodes = Wearable.getCapabilityClient(context)
-                .getCapability(
-                    SyncConstants.DND_SYNC_CAPABILITY,
-                    CapabilityClient.FILTER_REACHABLE,
-                )
-                .await()
-                .nodes
-            if (nodes.isEmpty()) {
-                throw IllegalStateException("No reachable phone nodes with sync capability")
-            }
-
-            val messageClient = Wearable.getMessageClient(context)
-            for (node in nodes) {
-                val result = messageClient.sendMessage(
-                    node.id,
-                    SyncConstants.URL_OPEN_PATH,
-                    byteArrayOf(),
-                ).await()
-                Log.d(TAG, "Help link message sent to ${node.id}: $result")
-            }
-        }
-        Toast.makeText(context, "Link opened on phone", Toast.LENGTH_SHORT).show()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Log.e(TAG, "Error sending help link to phone", e)
-        Toast.makeText(context, "Error sending message", Toast.LENGTH_SHORT).show()
+    val sentCount = withContext(Dispatchers.IO) {
+        WearPeerClient.sendMessage(context, SyncConstants.URL_OPEN_PATH)
     }
+    val message = if (sentCount > 0) "Link opened on phone" else "Error sending message"
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
-
-private const val TAG = "MainScreen"

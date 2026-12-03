@@ -9,13 +9,10 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
-import com.google.android.gms.wearable.CapabilityClient
-import com.google.android.gms.wearable.Wearable
 import it.silleellie.dndsync.shared.SyncConstants
 import it.silleellie.dndsync.shared.WatchState
 import it.silleellie.dndsync.shared.WatchStateReport
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.tasks.await
+import it.silleellie.dndsync.shared.WearPeerClient
 
 class WatchStateController(context: Context) {
     private val appContext = context.applicationContext
@@ -72,42 +69,11 @@ class WatchStateController(context: Context) {
 
     suspend fun reportCurrentState() {
         val state = readState()
-        val nodes = try {
-            Wearable.getCapabilityClient(appContext)
-                .getCapability(
-                    SyncConstants.DND_SYNC_CAPABILITY,
-                    CapabilityClient.FILTER_REACHABLE,
-                )
-                .await()
-                .nodes
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Error while searching reachable phone nodes", e)
-            return
-        }
-
-        if (nodes.isEmpty()) {
-            Log.d(TAG, "No reachable phone nodes to report state $state")
-            return
-        }
-
-        val data = WatchStateReport(state).toByteArray()
-        val messageClient = Wearable.getMessageClient(appContext)
-        for (node in nodes) {
-            try {
-                val result = messageClient.sendMessage(
-                    node.id,
-                    SyncConstants.REPORT_STATE_PATH,
-                    data,
-                ).await()
-                Log.d(TAG, "Reported state $state to ${node.id} (result: $result)")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error reporting state $state to ${node.id}", e)
-            }
-        }
+        WearPeerClient.sendMessage(
+            context = appContext,
+            path = SyncConstants.REPORT_STATE_PATH,
+            data = WatchStateReport(state).toByteArray(),
+        )
     }
 
     private fun isBedtimeEnabled(): Boolean =
