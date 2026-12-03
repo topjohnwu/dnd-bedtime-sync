@@ -1,6 +1,14 @@
 package com.topjohnwu.dndsync
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,10 +63,34 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val coroutineScope = rememberCoroutineScope()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val hasNotificationAccess by viewModel.hasNotificationAccess.collectAsStateWithLifecycle()
+    val canPostTriggerNotifications by viewModel.canPostTriggerNotifications.collectAsStateWithLifecycle()
     val connectivityState by viewModel.connectivityState.collectAsStateWithLifecycle()
     var isDialogOpen by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { isGranted ->
+        viewModel.refreshStates()
+        if (isGranted) {
+            if (SamsungRoutineHelper.canPostTriggerNotifications(context)) {
+                viewModel.setPreference(PreferenceKeys.SamsungSleepSync, true)
+            } else {
+                SamsungRoutineHelper.openNotificationSettings(context)
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        ) {
+            SamsungRoutineHelper.openNotificationSettings(context)
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshStates()
@@ -207,8 +240,76 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 position = GroupPosition.Bottom,
             )
 
+            if (viewModel.isSamsungRoutinesAvailable) {
+                fun importRoutine(enableSleep: Boolean) {
+                    coroutineScope.launch {
+                        if (!SamsungRoutineHelper.launchRoutineImport(context, enableSleep)) {
+                            Toast.makeText(
+                                context,
+                                R.string.samsung_import_routine_error,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                }
+
+                CategoryTitle(R.string.samsung_routines_header)
+                SettingItem(
+                    leadingText = R.string.samsung_sleep_sync_title,
+                    supportingText = R.string.samsung_sleep_sync_desc,
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.bedtime),
+                            contentDescription = stringResource(R.string.samsung_sleep_sync_title),
+                        )
+                    },
+                    checked = preferences.samsungSleepSync && canPostTriggerNotifications,
+                    onCheckedChange = { enabled ->
+                        if (enabled && !canPostTriggerNotifications) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !SamsungRoutineHelper.hasPostNotificationsPermission(context)
+                            ) {
+                                notificationPermissionLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                )
+                            } else {
+                                SamsungRoutineHelper.openNotificationSettings(context)
+                            }
+                        } else {
+                            viewModel.setPreference(PreferenceKeys.SamsungSleepSync, enabled)
+                        }
+                    },
+                    position = GroupPosition.Top,
+                )
+                SettingItem(
+                    leadingText = R.string.samsung_import_sleep_on_title,
+                    supportingText = R.string.samsung_import_sleep_on_desc,
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.rule_settings),
+                            contentDescription =
+                                stringResource(R.string.samsung_import_sleep_on_title),
+                        )
+                    },
+                    onCheckedChange = { importRoutine(enableSleep = true) },
+                    position = GroupPosition.Middle,
+                )
+                SettingItem(
+                    leadingText = R.string.samsung_import_sleep_off_title,
+                    supportingText = R.string.samsung_import_sleep_off_desc,
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.rule_settings),
+                            contentDescription =
+                                stringResource(R.string.samsung_import_sleep_off_title),
+                        )
+                    },
+                    onCheckedChange = { importRoutine(enableSleep = false) },
+                    position = GroupPosition.Bottom,
+                )
+            }
+
             var loading by remember { mutableStateOf(false) }
-            val coroutineScope = rememberCoroutineScope()
 
             CategoryTitle(R.string.permission_header)
             SettingItem(
@@ -332,4 +433,10 @@ private fun CategoryTitle(@StringRes title: Int) {
             .padding(vertical = 8.dp, horizontal = 16.dp)
             .fillMaxWidth(),
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

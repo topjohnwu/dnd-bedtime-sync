@@ -22,6 +22,11 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     private var lastCommandedAtMs = 0L
     private var suppressedPhoneFilter: Int? = null
     private var suppressedPhoneFilterUntilMs = 0L
+    private var suppressedPhoneBedtime: Boolean? = null
+    private var suppressedPhoneBedtimeUntilMs = 0L
+    private var suppressedRoutineDndExpectActive: Boolean? = null
+    private var suppressedRoutineDndUntilMs = 0L
+    private var pendingDndFilterAfterSleepOff: Int? = null
 
     suspend fun setInitialPhoneBedtime(active: Boolean) {
         mutex.withLock {
@@ -32,6 +37,16 @@ class SyncCoordinator private constructor(private val appContext: Context) {
 
     suspend fun onPhoneBedtimeChanged(active: Boolean) {
         mutex.withLock {
+            val now = SystemClock.elapsedRealtime()
+            if (suppressedPhoneBedtime != null && now < suppressedPhoneBedtimeUntilMs) {
+                Log.d(TAG, "Ignoring watch-initiated phone bedtime change to $active")
+                phoneBedtimeActive = active
+                if (suppressedPhoneBedtime == active) {
+                    suppressedPhoneBedtime = null
+                }
+                return
+            }
+
             if (phoneBedtimeActive == active) return
             phoneBedtimeActive = active
 
@@ -50,6 +65,22 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                 Log.d(TAG, "Ignoring watch-initiated phone DND change to $filter")
                 suppressedPhoneFilter = null
                 return
+            }
+            val expectedRoutineDndActive = suppressedRoutineDndExpectActive
+            if (expectedRoutineDndActive != null && now < suppressedRoutineDndUntilMs) {
+                val isDndActive = filter != NotificationManager.INTERRUPTION_FILTER_ALL
+                if (isDndActive == expectedRoutineDndActive) {
+                    Log.d(TAG, "Ignoring routine-initiated phone DND change to $filter")
+                    suppressedRoutineDndExpectActive = null
+                    if (!isDndActive) {
+                        val pendingFilter = pendingDndFilterAfterSleepOff
+                        if (pendingFilter != null) {
+                            pendingDndFilterAfterSleepOff = null
+                            applyPhoneDndFilter(pendingFilter, now)
+                        }
+                    }
+                    return
+                }
             }
 
             val baseState = WatchState.fromInterruptionFilter(filter) ?: return
@@ -82,6 +113,48 @@ class SyncCoordinator private constructor(private val appContext: Context) {
             }
 
             val prefs = preferencesRepository.getCurrent()
+
+            if (SamsungRoutineHelper.isSamsungDevice && prefs.samsungSleepSync) {
+                val samsungSleepActiveOrPending =
+                    SamsungRoutineHelper.isSamsungSleepModeActive(appContext) ||
+                        (suppressedPhoneBedtime == true && now < suppressedPhoneBedtimeUntilMs)
+
+                when (watchState) {
+                    WatchState.Bedtime -> {
+                        pendingDndFilterAfterSleepOff = null
+                        if (SamsungRoutineHelper.isSamsungSleepModeActive(appContext)) {
+                            Log.d(TAG, "Samsung Sleep mode already active")
+                            phoneBedtimeActive = true
+                            return
+                        }
+                        if (SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = true)) {
+                            armRoutineSuppression(enableSleep = true, now = now)
+                            return
+                        }
+                    }
+
+                    WatchState.None -> {
+                        pendingDndFilterAfterSleepOff = null
+                        if (samsungSleepActiveOrPending &&
+                            SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = false)
+                        ) {
+                            armRoutineSuppression(enableSleep = false, now = now)
+                            return
+                        }
+                    }
+
+                    is WatchState.Dnd -> {
+                        if (samsungSleepActiveOrPending &&
+                            SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep = false)
+                        ) {
+                            armRoutineSuppression(enableSleep = false, now = now)
+                            pendingDndFilterAfterSleepOff =
+                                if (prefs.watchDndSync) watchState.filter else null
+                        }
+                    }
+                }
+            }
+
             if (!prefs.watchDndSync) return
 
             val targetPhoneFilter = when (watchState) {
@@ -89,22 +162,32 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                 is WatchState.Dnd -> watchState.filter
                 WatchState.Bedtime -> NotificationManager.INTERRUPTION_FILTER_PRIORITY
             }
-
-            if (notificationManager.currentInterruptionFilter == targetPhoneFilter) {
-                Log.d(TAG, "Phone DND already at $targetPhoneFilter for watch state $watchState")
-                return
-            }
-
-            if (!notificationManager.isNotificationPolicyAccessGranted) {
-                Log.w(TAG, "Cannot set phone DND to $targetPhoneFilter: policy access not granted")
-                return
-            }
-
-            suppressedPhoneFilter = targetPhoneFilter
-            suppressedPhoneFilterUntilMs = now + ECHO_WINDOW_MS
-            notificationManager.setInterruptionFilter(targetPhoneFilter)
-            Log.d(TAG, "Set phone DND to $targetPhoneFilter from watch state $watchState")
+            applyPhoneDndFilter(targetPhoneFilter, now)
         }
+    }
+
+    private fun armRoutineSuppression(enableSleep: Boolean, now: Long) {
+        suppressedPhoneBedtime = enableSleep
+        suppressedPhoneBedtimeUntilMs = now + ROUTINE_ECHO_WINDOW_MS
+        suppressedRoutineDndExpectActive = enableSleep
+        suppressedRoutineDndUntilMs = now + ROUTINE_ECHO_WINDOW_MS
+    }
+
+    private fun applyPhoneDndFilter(targetPhoneFilter: Int, now: Long) {
+        if (notificationManager.currentInterruptionFilter == targetPhoneFilter) {
+            Log.d(TAG, "Phone DND already at $targetPhoneFilter")
+            return
+        }
+
+        if (!notificationManager.isNotificationPolicyAccessGranted) {
+            Log.w(TAG, "Cannot set phone DND to $targetPhoneFilter: policy access not granted")
+            return
+        }
+
+        suppressedPhoneFilter = targetPhoneFilter
+        suppressedPhoneFilterUntilMs = now + ECHO_WINDOW_MS
+        notificationManager.setInterruptionFilter(targetPhoneFilter)
+        Log.d(TAG, "Set phone DND to $targetPhoneFilter")
     }
 
     private suspend fun sendWatchState(target: WatchState, vibrate: Boolean) {
@@ -122,6 +205,7 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     companion object {
         private const val TAG = "SyncCoordinator"
         private const val ECHO_WINDOW_MS = 3_000L
+        private const val ROUTINE_ECHO_WINDOW_MS = 5_000L
 
         @Volatile
         private var instance: SyncCoordinator? = null

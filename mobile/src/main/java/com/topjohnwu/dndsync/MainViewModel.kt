@@ -30,8 +30,16 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         initialValue = SyncPreferences(),
     )
 
+    val isSamsungRoutinesAvailable: Boolean =
+        SamsungRoutineHelper.isSamsungRoutinesAvailable(app)
+
     private val _hasNotificationAccess = MutableStateFlow(checkNotificationAccess())
     val hasNotificationAccess: StateFlow<Boolean> = _hasNotificationAccess.asStateFlow()
+
+    private val _canPostTriggerNotifications =
+        MutableStateFlow(SamsungRoutineHelper.canPostTriggerNotifications(app))
+    val canPostTriggerNotifications: StateFlow<Boolean> =
+        _canPostTriggerNotifications.asStateFlow()
 
     private val _connectivityState = MutableStateFlow(false)
     val connectivityState: StateFlow<Boolean> = _connectivityState.asStateFlow()
@@ -57,6 +65,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun refreshStates() {
         _hasNotificationAccess.value = checkNotificationAccess()
+        _canPostTriggerNotifications.value =
+            SamsungRoutineHelper.canPostTriggerNotifications(app)
         viewModelScope.launch {
             updateConnectivityState()
         }

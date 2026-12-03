@@ -6,4 +6,5 @@ enum class PreferenceKeys(val key: String, val defaultValue: Boolean = true) {
     BedtimeSync("bedtime_sync_key", true),
     DndSync("dnd_sync_key", true),
     WatchVibrate("watch_vibrate_key", false),
+    SamsungSleepSync("samsung_sleep_sync_key", false),
 }

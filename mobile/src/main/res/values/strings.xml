@@ -17,6 +17,19 @@
     <string name="watch_vibrate_title">Vibrate on sync</string>
     <string name="watch_vibrate_desc">If enabled, the watch vibrates whenever its mode is synced from the phone</string>
 
+    <!-- Samsung Modes & Routines -->
+    <string name="samsung_routine_channel_name">Samsung Sleep mode trigger</string>
+    <string name="samsung_routines_header">Samsung Modes &amp; Routines</string>
+    <string name="samsung_sleep_sync_title">Sync Bedtime to Sleep mode</string>
+    <string name="samsung_sleep_sync_desc">Trigger Samsung Sleep mode via silent notifications when watch Bedtime changes</string>
+    <string name="samsung_import_sleep_on_title">Import Sleep ON routine</string>
+    <string name="samsung_import_sleep_on_desc">Add routine to turn Sleep mode on from watch</string>
+    <string name="samsung_import_sleep_off_title">Import Sleep OFF routine</string>
+    <string name="samsung_import_sleep_off_desc">Add routine to turn Sleep mode off from watch</string>
+    <string name="samsung_import_routine_error">Could not open Samsung Modes and Routines</string>
+    <string name="samsung_routine_sleep_on_name">DND Sync: Sleep ON</string>
+    <string name="samsung_routine_sleep_off_name">DND Sync: Sleep OFF</string>
+
     <!-- Permission Preferences -->
     <string name="notifications_permission_title">Notification Permission</string>
     <string name="notifications_permission_allowed">Notification access granted</string>

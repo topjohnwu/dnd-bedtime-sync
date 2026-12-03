@@ -1,7 +1,6 @@
 package com.topjohnwu.dndsync
 
 import android.database.ContentObserver
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -18,7 +17,6 @@ class DNDNotificationService : NotificationListenerService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var syncCoordinator: SyncCoordinator
-    private val isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
     private var observerRegistered = false
 
     @Volatile
@@ -68,22 +66,18 @@ class DNDNotificationService : NotificationListenerService() {
         sbn.packageName == WELLBEING_PACKAGE &&
             sbn.notification.channelId == WIND_DOWN_CHANNEL_ID
 
-    private fun isSamsungBedtimeActive(): Boolean =
-        Settings.Global.getString(contentResolver, SAMSUNG_MODE_ENABLED_KEY) == "1" &&
-            Settings.Global.getString(contentResolver, SAMSUNG_MODE_ID_KEY) == SAMSUNG_BEDTIME_MODE_ID
-
     private fun currentBedtimeActive(): Boolean =
-        wellbeingBedtimeActive || (isSamsung && isSamsungBedtimeActive())
+        wellbeingBedtimeActive || SamsungRoutineHelper.isSamsungSleepModeActive(this)
 
     private fun registerSamsungModeObserver() {
-        if (!isSamsung || observerRegistered) return
+        if (!SamsungRoutineHelper.isSamsungDevice || observerRegistered) return
         contentResolver.registerContentObserver(
-            Settings.Global.getUriFor(SAMSUNG_MODE_ENABLED_KEY),
+            Settings.Global.getUriFor(SamsungRoutineHelper.SAMSUNG_MODE_ENABLED_KEY),
             false,
             samsungModeObserver,
         )
         contentResolver.registerContentObserver(
-            Settings.Global.getUriFor(SAMSUNG_MODE_ID_KEY),
+            Settings.Global.getUriFor(SamsungRoutineHelper.SAMSUNG_MODE_ID_KEY),
             false,
             samsungModeObserver,
         )
@@ -138,8 +132,5 @@ class DNDNotificationService : NotificationListenerService() {
         private const val TAG = "DNDNotificationService"
         private const val WELLBEING_PACKAGE = "com.google.android.apps.wellbeing"
         private const val WIND_DOWN_CHANNEL_ID = "wind_down_notifications"
-        private const val SAMSUNG_MODE_ENABLED_KEY = "mode_enabled"
-        private const val SAMSUNG_MODE_ID_KEY = "mode_id"
-        private const val SAMSUNG_BEDTIME_MODE_ID = "100"
     }
 }
