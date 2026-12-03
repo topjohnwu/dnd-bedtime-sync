@@ -29,6 +29,7 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     private var suppressedPhoneBedtimeUntilMs = 0L
     private var suppressedRoutineDndExpectActive: Boolean? = null
     private var suppressedRoutineDndUntilMs = 0L
+    private var routineTestSuppressUntilMs = 0L
     private var pendingDndFilterAfterSleepOff: Int? = null
 
     suspend fun setInitialPhoneBedtime(active: Boolean) {
@@ -41,6 +42,11 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     suspend fun onPhoneBedtimeChanged(active: Boolean) {
         mutex.withLock {
             val now = SystemClock.elapsedRealtime()
+            if (now < routineTestSuppressUntilMs) {
+                Log.d(TAG, "Ignoring routine-test phone bedtime change to $active")
+                phoneBedtimeActive = active
+                return
+            }
             if (suppressedPhoneBedtime != null && now < suppressedPhoneBedtimeUntilMs) {
                 Log.d(TAG, "Ignoring watch-initiated phone bedtime change to $active")
                 phoneBedtimeActive = active
@@ -64,6 +70,10 @@ class SyncCoordinator private constructor(private val appContext: Context) {
     suspend fun onPhoneDndChanged(filter: Int) {
         mutex.withLock {
             val now = SystemClock.elapsedRealtime()
+            if (now < routineTestSuppressUntilMs) {
+                Log.d(TAG, "Ignoring routine-test phone DND change to $filter")
+                return
+            }
             if (suppressedPhoneFilter == filter && now < suppressedPhoneFilterUntilMs) {
                 Log.d(TAG, "Ignoring watch-initiated phone DND change to $filter")
                 suppressedPhoneFilter = null
@@ -186,6 +196,16 @@ class SyncCoordinator private constructor(private val appContext: Context) {
                     }
                 }
             }
+        }
+    }
+
+    suspend fun triggerSamsungSleepTest(enableSleep: Boolean): Boolean = mutex.withLock {
+        val now = SystemClock.elapsedRealtime()
+        if (SamsungRoutineHelper.triggerSleepMode(appContext, enableSleep)) {
+            routineTestSuppressUntilMs = now + ROUTINE_ECHO_WINDOW_MS
+            true
+        } else {
+            false
         }
     }
 

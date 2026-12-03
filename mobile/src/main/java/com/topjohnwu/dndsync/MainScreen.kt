@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -83,6 +84,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val hasNotificationAccess by viewModel.hasNotificationAccess.collectAsStateWithLifecycle()
     val canPostTriggerNotifications by viewModel.canPostTriggerNotifications.collectAsStateWithLifecycle()
     val connectivityState by viewModel.connectivityState.collectAsStateWithLifecycle()
+    val routineTestState by viewModel.routineTestState.collectAsStateWithLifecycle()
     var isDialogOpen by remember { mutableStateOf(false) }
     var refreshingConnection by remember { mutableStateOf(false) }
 
@@ -273,6 +275,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
                 if (viewModel.isSamsungRoutinesAvailable) {
                     fun importRoutine(enableSleep: Boolean) {
+                        viewModel.resetRoutineTestState()
                         coroutineScope.launch {
                             if (!SamsungRoutineHelper.launchRoutineImport(context, enableSleep)) {
                                 Toast.makeText(
@@ -291,6 +294,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         subtitleRes = R.string.samsung_sleep_sync_desc,
                         checked = sleepSyncActive,
                         onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                viewModel.resetRoutineTestState()
+                            }
                             if (enabled && !canPostTriggerNotifications) {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                     !SamsungRoutineHelper.hasPostNotificationsPermission(context)
@@ -314,8 +320,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     AnimatedVisibility(visible = sleepSyncActive) {
                         RoutineImportCard(
                             position = GroupPosition.Bottom,
+                            testState = routineTestState,
                             onImportSleepOn = { importRoutine(enableSleep = true) },
                             onImportSleepOff = { importRoutine(enableSleep = false) },
+                            onTestTriggers = { viewModel.testSamsungRoutines() },
                         )
                     }
                 } else {
@@ -622,8 +630,10 @@ private fun SwitchSettingItem(
 @Composable
 private fun RoutineImportCard(
     position: GroupPosition,
+    testState: RoutineTestState,
     onImportSleepOn: () -> Unit,
     onImportSleepOff: () -> Unit,
+    onTestTriggers: () -> Unit,
 ) {
     Surface(
         shape = groupShape(position),
@@ -651,8 +661,10 @@ private fun RoutineImportCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val isTesting = testState == RoutineTestState.Testing
                 FilledTonalButton(
                     onClick = onImportSleepOn,
+                    enabled = !isTesting,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
@@ -668,6 +680,7 @@ private fun RoutineImportCard(
                 }
                 FilledTonalButton(
                     onClick = onImportSleepOff,
+                    enabled = !isTesting,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
@@ -681,6 +694,52 @@ private fun RoutineImportCard(
                         maxLines = 1,
                     )
                 }
+            }
+            OutlinedButton(
+                onClick = onTestTriggers,
+                enabled = testState != RoutineTestState.Testing,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (testState == RoutineTestState.Testing) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.samsung_test_triggers_running))
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.play_arrow),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.samsung_test_triggers))
+                }
+            }
+            val isResultState = testState != RoutineTestState.Idle &&
+                testState != RoutineTestState.Testing
+            var displayedResult by remember { mutableStateOf<RoutineTestState?>(null) }
+            if (isResultState && displayedResult != testState) {
+                displayedResult = testState
+            }
+            AnimatedVisibility(visible = isResultState) {
+                val result = displayedResult ?: return@AnimatedVisibility
+                val resultRes = when (result) {
+                    RoutineTestState.Success -> R.string.samsung_test_triggers_success
+                    RoutineTestState.FailedSleepOn -> R.string.samsung_test_triggers_failed_on
+                    RoutineTestState.FailedSleepOff -> R.string.samsung_test_triggers_failed_off
+                    RoutineTestState.Idle, RoutineTestState.Testing -> return@AnimatedVisibility
+                }
+                Text(
+                    text = stringResource(resultRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result == RoutineTestState.Success) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                )
             }
         }
     }

@@ -46,4 +46,9 @@
     <string name="samsung_import_routine_error">Could not open Samsung Modes and Routines</string>
     <string name="samsung_routine_sleep_on_name">DND Sync: Sleep ON</string>
     <string name="samsung_routine_sleep_off_name">DND Sync: Sleep OFF</string>
+    <string name="samsung_test_triggers">Test triggers</string>
+    <string name="samsung_test_triggers_running">Testing triggers…</string>
+    <string name="samsung_test_triggers_success">Both Sleep ON and Sleep OFF triggers work</string>
+    <string name="samsung_test_triggers_failed_on">Sleep ON routine did not trigger. Verify it is imported and Modes &amp; Routines has Notification access.</string>
+    <string name="samsung_test_triggers_failed_off">Sleep OFF routine did not trigger. Verify it is imported and Modes &amp; Routines has Notification access.</string>
 </resources>
