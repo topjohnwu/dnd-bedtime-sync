@@ -9,32 +9,44 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ripple
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,9 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,6 +84,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val canPostTriggerNotifications by viewModel.canPostTriggerNotifications.collectAsStateWithLifecycle()
     val connectivityState by viewModel.connectivityState.collectAsStateWithLifecycle()
     var isDialogOpen by remember { mutableStateOf(false) }
+    var refreshingConnection by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -102,7 +117,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             icon = {
                 Icon(
                     painter = painterResource(R.drawable.notifications),
-                    contentDescription = stringResource(R.string.notifications_permission_title),
+                    contentDescription = null,
                 )
             },
             title = {
@@ -136,109 +151,126 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         )
     }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
                 actions = {
-                    Row(modifier = Modifier.padding(end = 10.dp)) {
+                    IconButton(
+                        onClick = {
+                            val url = "https://github.com/topjohnwu/dnd-bedtime-sync"
+                            val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        },
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.github),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            contentDescription = "GitHub",
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    val url = "https://github.com/Silleellie/dnd-bedtime-sync"
-                                    val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(intent)
-                                }
-                                .padding(4.dp)
-                                .size(25.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentDescription = stringResource(R.string.open_github),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 },
             )
         },
-    ) { padding ->
+    ) { innerPadding ->
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .padding(top = innerPadding.calculateTopPadding())
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                ),
         ) {
-            CategoryTitle(R.string.phone_sync_header)
-            SettingItem(
-                leadingText = R.string.sync_dnd_title,
-                icon = {
-                    Icon(
-                        painter = painterResource(SharedR.drawable.do_not_disturb_on),
-                        contentDescription = stringResource(R.string.sync_dnd_title),
-                    )
+            WatchStatusCard(
+                connected = connectivityState,
+                hasNotificationAccess = hasNotificationAccess,
+                loading = refreshingConnection,
+                onRefresh = {
+                    coroutineScope.launch {
+                        refreshingConnection = true
+                        try {
+                            viewModel.updateConnectivityState()
+                        } finally {
+                            refreshingConnection = false
+                        }
+                    }
                 },
-                checked = preferences.dndSync,
-                onCheckedChange = { viewModel.setPreference(PreferenceKeys.DndSync, it) },
-                enabled = hasNotificationAccess,
-                position = GroupPosition.Top,
-            )
-            SettingItem(
-                leadingText = R.string.sync_dnd_as_bedtime_title,
-                supportingText = R.string.sync_dnd_as_bedtime_desc,
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.rule_settings),
-                        contentDescription = stringResource(R.string.sync_dnd_as_bedtime_title),
-                    )
-                },
-                checked = preferences.dndAsBedtime,
-                onCheckedChange = { viewModel.setPreference(PreferenceKeys.DndAsBedtime, it) },
-                enabled = preferences.dndSync && hasNotificationAccess,
-                position = GroupPosition.Middle,
-            )
-            SettingItem(
-                leadingText = R.string.sync_bedtime_title,
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.bedtime),
-                        contentDescription = stringResource(R.string.sync_bedtime_title),
-                    )
-                },
-                checked = preferences.bedtimeSync,
-                onCheckedChange = { viewModel.setPreference(PreferenceKeys.BedtimeSync, it) },
-                enabled = hasNotificationAccess,
-                position = GroupPosition.Bottom,
             )
 
-            CategoryTitle(R.string.watch_sync_header)
-            SettingItem(
-                leadingText = R.string.watch_sync_dnd_title,
-                icon = {
-                    Icon(
-                        painter = painterResource(SharedR.drawable.do_not_disturb_on),
-                        contentDescription = stringResource(R.string.watch_sync_dnd_title),
-                    )
-                },
-                checked = preferences.watchDndSync,
-                onCheckedChange = { viewModel.setPreference(PreferenceKeys.WatchDndSync, it) },
-                enabled = hasNotificationAccess,
-                position = GroupPosition.Top,
-            )
-            SettingItem(
-                leadingText = R.string.watch_vibrate_title,
-                supportingText = R.string.watch_vibrate_desc,
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.watch_vibration),
-                        contentDescription = stringResource(R.string.watch_vibrate_title),
-                    )
-                },
-                checked = preferences.watchVibrate,
-                onCheckedChange = { viewModel.setPreference(PreferenceKeys.WatchVibrate, it) },
-                position = GroupPosition.Bottom,
-            )
+            AnimatedVisibility(visible = !hasNotificationAccess) {
+                PermissionBanner(onGrantClick = { isDialogOpen = true })
+            }
+
+            PreferenceSection(title = R.string.phone_to_watch_header) {
+                SwitchSettingItem(
+                    iconRes = SharedR.drawable.do_not_disturb_on,
+                    titleRes = R.string.sync_dnd_title,
+                    subtitleRes = R.string.sync_dnd_desc,
+                    checked = preferences.dndSync,
+                    onCheckedChange = { viewModel.setPreference(PreferenceKeys.DndSync, it) },
+                    enabled = hasNotificationAccess,
+                    position = GroupPosition.Top,
+                )
+                SwitchSettingItem(
+                    iconRes = R.drawable.rule_settings,
+                    titleRes = R.string.sync_dnd_as_bedtime_title,
+                    subtitleRes = R.string.sync_dnd_as_bedtime_desc,
+                    checked = preferences.dndAsBedtime,
+                    onCheckedChange = { viewModel.setPreference(PreferenceKeys.DndAsBedtime, it) },
+                    enabled = preferences.dndSync && hasNotificationAccess,
+                    position = GroupPosition.Middle,
+                )
+                SwitchSettingItem(
+                    iconRes = R.drawable.bedtime,
+                    titleRes = R.string.sync_bedtime_title,
+                    subtitleRes = if (SamsungRoutineHelper.isSamsungDevice) {
+                        R.string.sync_bedtime_samsung_desc
+                    } else {
+                        R.string.sync_bedtime_desc
+                    },
+                    checked = preferences.bedtimeSync,
+                    onCheckedChange = { viewModel.setPreference(PreferenceKeys.BedtimeSync, it) },
+                    enabled = hasNotificationAccess,
+                    position = GroupPosition.Middle,
+                )
+                SwitchSettingItem(
+                    iconRes = R.drawable.watch_vibration,
+                    titleRes = R.string.watch_vibrate_title,
+                    subtitleRes = R.string.watch_vibrate_desc,
+                    checked = preferences.watchVibrate,
+                    onCheckedChange = { viewModel.setPreference(PreferenceKeys.WatchVibrate, it) },
+                    position = GroupPosition.Bottom,
+                )
+            }
+
+            PreferenceSection(title = R.string.watch_to_phone_header) {
+                SwitchSettingItem(
+                    iconRes = SharedR.drawable.do_not_disturb_on,
+                    titleRes = R.string.watch_sync_dnd_title,
+                    subtitleRes = R.string.watch_sync_dnd_desc,
+                    checked = preferences.watchDndSync,
+                    onCheckedChange = { viewModel.setPreference(PreferenceKeys.WatchDndSync, it) },
+                    enabled = hasNotificationAccess,
+                    position = GroupPosition.Single,
+                )
+            }
 
             if (viewModel.isSamsungRoutinesAvailable) {
                 fun importRoutine(enableSleep: Boolean) {
@@ -253,186 +285,389 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     }
                 }
 
-                CategoryTitle(R.string.samsung_routines_header)
-                SettingItem(
-                    leadingText = R.string.samsung_sleep_sync_title,
-                    supportingText = R.string.samsung_sleep_sync_desc,
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.bedtime),
-                            contentDescription = stringResource(R.string.samsung_sleep_sync_title),
-                        )
-                    },
-                    checked = preferences.samsungSleepSync && canPostTriggerNotifications,
-                    onCheckedChange = { enabled ->
-                        if (enabled && !canPostTriggerNotifications) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !SamsungRoutineHelper.hasPostNotificationsPermission(context)
-                            ) {
-                                notificationPermissionLauncher.launch(
-                                    Manifest.permission.POST_NOTIFICATIONS,
-                                )
+                PreferenceSection(title = R.string.samsung_routines_header) {
+                    SwitchSettingItem(
+                        iconRes = R.drawable.bedtime,
+                        titleRes = R.string.samsung_sleep_sync_title,
+                        subtitleRes = R.string.samsung_sleep_sync_desc,
+                        checked = preferences.samsungSleepSync && canPostTriggerNotifications,
+                        onCheckedChange = { enabled ->
+                            if (enabled && !canPostTriggerNotifications) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !SamsungRoutineHelper.hasPostNotificationsPermission(context)
+                                ) {
+                                    notificationPermissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    )
+                                } else {
+                                    SamsungRoutineHelper.openNotificationSettings(context)
+                                }
                             } else {
-                                SamsungRoutineHelper.openNotificationSettings(context)
+                                viewModel.setPreference(PreferenceKeys.SamsungSleepSync, enabled)
                             }
+                        },
+                        position = GroupPosition.Top,
+                    )
+                    RoutineImportCard(
+                        position = GroupPosition.Bottom,
+                        onImportSleepOn = { importRoutine(enableSleep = true) },
+                        onImportSleepOff = { importRoutine(enableSleep = false) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatchStatusCard(
+    connected: Boolean,
+    hasNotificationAccess: Boolean,
+    loading: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (connected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        label = "status_card_container",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (connected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        label = "status_card_content",
+    )
+    val badgeColor by animateColorAsState(
+        targetValue = if (connected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        label = "status_badge_container",
+    )
+    val badgeIconColor by animateColorAsState(
+        targetValue = if (connected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "status_badge_icon",
+    )
+
+    val subtitleRes = when {
+        !connected -> R.string.status_watch_disconnected_hint
+        hasNotificationAccess -> R.string.status_ready_to_sync
+        else -> R.string.status_permission_needed
+    }
+
+    Surface(
+        onClick = onRefresh,
+        enabled = !loading,
+        shape = RoundedCornerShape(24.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = badgeColor,
+                contentColor = badgeIconColor,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(
+                            if (connected) R.drawable.watch_check else R.drawable.watch,
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (connected) {
+                            R.string.connectivity_state_connected
                         } else {
-                            viewModel.setPreference(PreferenceKeys.SamsungSleepSync, enabled)
-                        }
-                    },
-                    position = GroupPosition.Top,
+                            R.string.connectivity_state_disconnected
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                SettingItem(
-                    leadingText = R.string.samsung_import_sleep_on_title,
-                    supportingText = R.string.samsung_import_sleep_on_desc,
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.rule_settings),
-                            contentDescription =
-                                stringResource(R.string.samsung_import_sleep_on_title),
-                        )
-                    },
-                    onCheckedChange = { importRoutine(enableSleep = true) },
-                    position = GroupPosition.Middle,
-                )
-                SettingItem(
-                    leadingText = R.string.samsung_import_sleep_off_title,
-                    supportingText = R.string.samsung_import_sleep_off_desc,
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.rule_settings),
-                            contentDescription =
-                                stringResource(R.string.samsung_import_sleep_off_title),
-                        )
-                    },
-                    onCheckedChange = { importRoutine(enableSleep = false) },
-                    position = GroupPosition.Bottom,
+                Text(
+                    text = stringResource(subtitleRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor.copy(alpha = 0.8f),
                 )
             }
 
-            var loading by remember { mutableStateOf(false) }
-
-            CategoryTitle(R.string.permission_header)
-            SettingItem(
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.notifications),
-                        contentDescription = stringResource(R.string.notifications_permission_title),
+            if (loading) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    CircularProgressIndicator(
+                        color = contentColor,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp),
                     )
-                },
-                leadingText = R.string.notifications_permission_title,
-                supportingText = if (hasNotificationAccess) {
-                    R.string.notifications_permission_allowed
-                } else {
-                    R.string.notifications_permission_not_allowed
-                },
-                onCheckedChange = { isDialogOpen = true },
-                enabled = !hasNotificationAccess,
-                checked = hasNotificationAccess,
-                position = GroupPosition.Top,
+                }
+            } else {
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        painter = painterResource(R.drawable.refresh),
+                        contentDescription = stringResource(R.string.refresh_connection),
+                        tint = contentColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionBanner(onGrantClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.notifications),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
             )
-            SettingItem(
-                icon = {
-                    if (loading) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                    } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(R.string.notifications_permission_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.notifications_permission_banner_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                )
+            }
+            Button(
+                onClick = onGrantClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.notifications_permission_grant))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreferenceSection(
+    @StringRes title: Int,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            content = content,
+        )
+    }
+}
+
+private enum class GroupPosition { Single, Top, Middle, Bottom }
+
+private fun groupShape(position: GroupPosition): RoundedCornerShape {
+    val outer = 20.dp
+    val inner = 4.dp
+    return when (position) {
+        GroupPosition.Single -> RoundedCornerShape(outer)
+        GroupPosition.Top -> RoundedCornerShape(
+            topStart = outer,
+            topEnd = outer,
+            bottomStart = inner,
+            bottomEnd = inner,
+        )
+        GroupPosition.Middle -> RoundedCornerShape(inner)
+        GroupPosition.Bottom -> RoundedCornerShape(
+            topStart = inner,
+            topEnd = inner,
+            bottomStart = outer,
+            bottomEnd = outer,
+        )
+    }
+}
+
+@Composable
+private fun SwitchSettingItem(
+    @DrawableRes iconRes: Int,
+    @StringRes titleRes: Int,
+    @StringRes subtitleRes: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    position: GroupPosition,
+    enabled: Boolean = true,
+) {
+    val shape = groupShape(position)
+    val contentAlpha = if (enabled) 1f else 0.38f
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                modifier = Modifier.size(24.dp),
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(titleRes),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+                )
+                Text(
+                    text = stringResource(subtitleRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+                thumbContent = if (checked) {
+                    {
                         Icon(
-                            painter = painterResource(
-                                if (connectivityState) R.drawable.watch_check else R.drawable.watch,
-                            ),
-                            contentDescription = stringResource(R.string.connectivity_state_title),
+                            painter = painterResource(R.drawable.check),
+                            contentDescription = null,
+                            modifier = Modifier.size(SwitchDefaults.IconSize),
                         )
                     }
-                },
-                leadingText = R.string.connectivity_state_title,
-                supportingText = if (connectivityState) {
-                    R.string.connectivity_state_connected
                 } else {
-                    R.string.connectivity_state_disconnected
+                    null
                 },
-                enabled = !loading,
-                onCheckedChange = {
-                    coroutineScope.launch {
-                        loading = true
-                        try {
-                            viewModel.updateConnectivityState()
-                        } finally {
-                            loading = false
-                        }
-                    }
-                },
-                position = GroupPosition.Bottom,
             )
         }
     }
 }
 
-private enum class GroupPosition { Top, Middle, Bottom }
-
 @Composable
-private fun SettingItem(
-    onCheckedChange: (Boolean) -> Unit,
-    @StringRes leadingText: Int,
+private fun RoutineImportCard(
     position: GroupPosition,
-    checked: Boolean? = null,
-    @StringRes supportingText: Int? = null,
-    icon: @Composable (() -> Unit)? = null,
-    enabled: Boolean = true,
+    onImportSleepOn: () -> Unit,
+    onImportSleepOff: () -> Unit,
 ) {
-    val large = MaterialTheme.shapes.large.topStart
-    val small = MaterialTheme.shapes.small.topStart
-    val shape = RoundedCornerShape(
-        topStart = if (position == GroupPosition.Top) large else small,
-        topEnd = if (position == GroupPosition.Top) large else small,
-        bottomStart = if (position == GroupPosition.Bottom) large else small,
-        bottomEnd = if (position == GroupPosition.Bottom) large else small,
-    )
-
-    val interactionSource = remember { MutableInteractionSource() }
-    ListItem(
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        supportingContent = supportingText?.let { textRes ->
-            { Text(stringResource(textRes)) }
-        },
-        trailingContent = checked?.let { isChecked ->
-            {
-                Switch(
-                    checked = isChecked,
-                    onCheckedChange = onCheckedChange,
-                    enabled = enabled,
-                    interactionSource = interactionSource,
+    Surface(
+        shape = groupShape(position),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = stringResource(R.string.samsung_routines_import_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.samsung_routines_import_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        },
-        leadingContent = icon,
-        modifier = Modifier
-            .padding(vertical = 2.dp, horizontal = 12.dp)
-            .clip(shape)
-            .clickable(
-                enabled = enabled,
-                onClick = { onCheckedChange(checked != true) },
-                interactionSource = interactionSource,
-                indication = ripple(),
-            ),
-    ) {
-        Text(stringResource(leadingText))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                FilledTonalButton(
+                    onClick = onImportSleepOn,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.download),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.samsung_import_sleep_on_short),
+                        maxLines = 1,
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onImportSleepOff,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.download),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.samsung_import_sleep_off_short),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
-}
-
-@Composable
-private fun CategoryTitle(@StringRes title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.labelLarge.copy(
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Medium,
-        ),
-        textAlign = TextAlign.Start,
-        modifier = Modifier
-            .padding(vertical = 8.dp, horizontal = 16.dp)
-            .fillMaxWidth(),
-    )
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

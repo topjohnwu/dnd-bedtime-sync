@@ -17,7 +17,7 @@ class DNDSyncListenerService : WearableListenerService() {
 
         when {
             messageEvent.path.equals(SyncConstants.URL_OPEN_PATH, ignoreCase = true) -> {
-                val url = "https://github.com/Silleellie/dnd-bedtime-sync#watch"
+                val url = "https://github.com/topjohnwu/dnd-bedtime-sync#watch"
                 val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

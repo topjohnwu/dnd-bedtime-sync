@@ -1,43 +1,48 @@
 <resources>
     <string name="app_name">DND Sync</string>
+    <string name="open_github">Open GitHub repository</string>
 
-    <!-- Preference Titles -->
-    <string name="permission_header">Other</string>
-    <string name="phone_sync_header">Phone preferences</string>
-    <string name="watch_sync_header">Watch preferences</string>
+    <!-- Status & Permissions -->
+    <string name="connectivity_state_connected">Watch connected</string>
+    <string name="connectivity_state_disconnected">Watch disconnected</string>
+    <string name="status_ready_to_sync">Ready to sync DND and Bedtime</string>
+    <string name="status_permission_needed">Grant notification access below to start syncing</string>
+    <string name="status_watch_disconnected_hint">Tap to check connection with your watch</string>
+    <string name="refresh_connection">Refresh connection</string>
+    <string name="notifications_permission_title">Notification access required</string>
+    <string name="notifications_permission_banner_desc">Allow notification access so DND Sync can read and sync DND and Bedtime states.</string>
+    <string name="notifications_permission_grant">Grant</string>
+    <string name="about_notification_permission_desc">This app reads and updates Do Not Disturb and Bedtime mode using notification access, keeping these states in sync with your watch.</string>
 
-    <!-- Phone Preferences -->
-    <string name="sync_dnd_title">Sync DND state to watch</string>
-    <string name="sync_bedtime_title">Sync Bedtime mode to watch</string>
-    <string name="sync_dnd_as_bedtime_title">Enable Bedtime mode on DND sync</string>
-    <string name="sync_dnd_as_bedtime_desc">If enabled, DND changes on the phone will enable/disable Bedtime mode on the watch</string>
+    <!-- Section Headers -->
+    <string name="phone_to_watch_header">Phone to Watch</string>
+    <string name="watch_to_phone_header">Watch to Phone</string>
+    <string name="samsung_routines_header">Samsung Modes &amp; Routines</string>
 
-    <!-- Watch Preferences -->
-    <string name="watch_sync_dnd_title">Sync DND state to phone</string>
-    <string name="watch_vibrate_title">Vibrate on sync</string>
-    <string name="watch_vibrate_desc">If enabled, the watch vibrates whenever its mode is synced from the phone</string>
+    <!-- Phone to Watch -->
+    <string name="sync_dnd_title">Sync DND to watch</string>
+    <string name="sync_dnd_desc">Mirror phone Do Not Disturb changes to your watch</string>
+    <string name="sync_dnd_as_bedtime_title">Use Bedtime mode for DND</string>
+    <string name="sync_dnd_as_bedtime_desc">Enable watch Bedtime mode instead of DND when phone DND turns on</string>
+    <string name="sync_bedtime_title">Sync Bedtime to watch</string>
+    <string name="sync_bedtime_desc">Mirror Digital Wellbeing Bedtime mode to your watch</string>
+    <string name="sync_bedtime_samsung_desc">Mirror Samsung Sleep mode and Bedtime mode to your watch</string>
+    <string name="watch_vibrate_title">Vibrate watch on sync</string>
+    <string name="watch_vibrate_desc">Vibrate the watch whenever its mode is updated from the phone</string>
+
+    <!-- Watch to Phone -->
+    <string name="watch_sync_dnd_title">Sync DND to phone</string>
+    <string name="watch_sync_dnd_desc">Mirror watch Do Not Disturb and Bedtime changes to phone DND</string>
 
     <!-- Samsung Modes & Routines -->
     <string name="samsung_routine_channel_name">Samsung Sleep mode trigger</string>
-    <string name="samsung_routines_header">Samsung Modes &amp; Routines</string>
     <string name="samsung_sleep_sync_title">Sync Bedtime to Sleep mode</string>
     <string name="samsung_sleep_sync_desc">Trigger Samsung Sleep mode via silent notifications when watch Bedtime changes</string>
-    <string name="samsung_import_sleep_on_title">Import Sleep ON routine</string>
-    <string name="samsung_import_sleep_on_desc">Add routine to turn Sleep mode on from watch</string>
-    <string name="samsung_import_sleep_off_title">Import Sleep OFF routine</string>
-    <string name="samsung_import_sleep_off_desc">Add routine to turn Sleep mode off from watch</string>
+    <string name="samsung_routines_import_title">Import trigger routines</string>
+    <string name="samsung_routines_import_desc">Import both routines into Samsung Modes and Routines so triggers take effect</string>
+    <string name="samsung_import_sleep_on_short">Sleep ON</string>
+    <string name="samsung_import_sleep_off_short">Sleep OFF</string>
     <string name="samsung_import_routine_error">Could not open Samsung Modes and Routines</string>
     <string name="samsung_routine_sleep_on_name">DND Sync: Sleep ON</string>
     <string name="samsung_routine_sleep_off_name">DND Sync: Sleep OFF</string>
-
-    <!-- Permission Preferences -->
-    <string name="notifications_permission_title">Notification Permission</string>
-    <string name="notifications_permission_allowed">Notification access granted</string>
-    <string name="notifications_permission_not_allowed">Notification access denied</string>
-    <string name="about_notification_permission_desc">This app reads and changes the current state of Digital Wellbeing\'s Bedtime Mode and DND state using notifications permission, allowing these settings to be synced to your watch.</string>
-
-    <!-- Connectivity State -->
-    <string name="connectivity_state_title">Connectivity State</string>
-    <string name="connectivity_state_connected">Watch Connected</string>
-    <string name="connectivity_state_disconnected">Watch Disconnected</string>
 </resources>
