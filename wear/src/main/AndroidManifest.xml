@@ -15,10 +15,10 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.DNDSync">
+        android:theme="@android:style/Theme.DeviceDefault">
 
         <activity
-            android:name="com.topjohnwu.dndsync.MainActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:taskAffinity="">
             <intent-filter>
@@ -36,7 +36,7 @@
             android:value="false" />
 
         <service
-            android:name="com.topjohnwu.dndsync.DNDSyncListenerService"
+            android:name=".DNDSyncListenerService"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
@@ -55,9 +55,8 @@
             </intent-filter>
         </service>
 
-        <!-- Grant permission with: adb shell cmd notification allow_listener com.topjohnwu.dndsync/com.topjohnwu.dndsync.DNDNotificationService -->
         <service
-            android:name="com.topjohnwu.dndsync.DNDNotificationService"
+            android:name=".DNDNotificationService"
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

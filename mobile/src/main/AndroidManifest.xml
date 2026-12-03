@@ -19,7 +19,7 @@
         tools:targetApi="tiramisu">
 
         <activity
-            android:name="com.topjohnwu.dndsync.MainActivity"
+            android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -28,7 +28,7 @@
         </activity>
 
         <service
-            android:name="com.topjohnwu.dndsync.DNDNotificationService"
+            android:name=".DNDNotificationService"
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -38,7 +38,7 @@
         </service>
 
         <service
-            android:name="com.topjohnwu.dndsync.DNDSyncListenerService"
+            android:name=".DNDSyncListenerService"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
