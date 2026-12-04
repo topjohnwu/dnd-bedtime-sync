@@ -70,6 +70,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.topjohnwu.dndsync.shared.PeerStatus
 import com.topjohnwu.dndsync.shared.PreferenceKeys
 import com.topjohnwu.dndsync.shared.R as SharedR
 import kotlinx.coroutines.launch
@@ -83,7 +84,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val hasNotificationAccess by viewModel.hasNotificationAccess.collectAsStateWithLifecycle()
     val canPostTriggerNotifications by viewModel.canPostTriggerNotifications.collectAsStateWithLifecycle()
-    val connectivityState by viewModel.connectivityState.collectAsStateWithLifecycle()
+    val peerStatus by viewModel.peerStatus.collectAsStateWithLifecycle()
     val routineTestState by viewModel.routineTestState.collectAsStateWithLifecycle()
     var isDialogOpen by remember { mutableStateOf(false) }
     var refreshingConnection by remember { mutableStateOf(false) }
@@ -201,14 +202,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 ),
         ) {
             WatchStatusCard(
-                connected = connectivityState,
+                peerStatus = peerStatus,
                 hasNotificationAccess = hasNotificationAccess,
                 loading = refreshingConnection,
                 onRefresh = {
                     coroutineScope.launch {
                         refreshingConnection = true
                         try {
-                            viewModel.updateConnectivityState()
+                            viewModel.updatePeerStatus()
                         } finally {
                             refreshingConnection = false
                         }
@@ -346,48 +347,58 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
 @Composable
 private fun WatchStatusCard(
-    connected: Boolean,
+    peerStatus: PeerStatus,
     hasNotificationAccess: Boolean,
     loading: Boolean,
     onRefresh: () -> Unit,
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (connected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+        targetValue = when (peerStatus) {
+            PeerStatus.Connected -> MaterialTheme.colorScheme.primaryContainer
+            PeerStatus.UpdatePeer, PeerStatus.UpdateLocal -> MaterialTheme.colorScheme.errorContainer
+            PeerStatus.Disconnected -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
         label = "status_card_container",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (connected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
+        targetValue = when (peerStatus) {
+            PeerStatus.Connected -> MaterialTheme.colorScheme.onPrimaryContainer
+            PeerStatus.UpdatePeer, PeerStatus.UpdateLocal -> MaterialTheme.colorScheme.onErrorContainer
+            PeerStatus.Disconnected -> MaterialTheme.colorScheme.onSurface
         },
         label = "status_card_content",
     )
     val badgeColor by animateColorAsState(
-        targetValue = if (connected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
+        targetValue = when (peerStatus) {
+            PeerStatus.Connected -> MaterialTheme.colorScheme.primary
+            PeerStatus.UpdatePeer, PeerStatus.UpdateLocal -> MaterialTheme.colorScheme.error
+            PeerStatus.Disconnected -> MaterialTheme.colorScheme.surfaceContainerHighest
         },
         label = "status_badge_container",
     )
     val badgeIconColor by animateColorAsState(
-        targetValue = if (connected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+        targetValue = when (peerStatus) {
+            PeerStatus.Connected -> MaterialTheme.colorScheme.onPrimary
+            PeerStatus.UpdatePeer, PeerStatus.UpdateLocal -> MaterialTheme.colorScheme.onError
+            PeerStatus.Disconnected -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         label = "status_badge_icon",
     )
 
-    val subtitleRes = when {
-        !connected -> R.string.status_watch_disconnected_hint
-        hasNotificationAccess -> R.string.status_ready_to_sync
-        else -> R.string.status_permission_needed
+    val titleRes = when (peerStatus) {
+        PeerStatus.Connected -> R.string.connectivity_state_connected
+        PeerStatus.UpdatePeer, PeerStatus.UpdateLocal -> R.string.connectivity_state_version_mismatch
+        PeerStatus.Disconnected -> R.string.connectivity_state_disconnected
+    }
+    val subtitleRes = when (peerStatus) {
+        PeerStatus.Connected -> if (hasNotificationAccess) {
+            R.string.status_ready_to_sync
+        } else {
+            R.string.status_permission_needed
+        }
+        PeerStatus.UpdatePeer -> R.string.status_watch_update_required
+        PeerStatus.UpdateLocal -> R.string.status_phone_update_required
+        PeerStatus.Disconnected -> R.string.status_watch_disconnected_hint
     }
 
     Surface(
@@ -412,7 +423,11 @@ private fun WatchStatusCard(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(
-                            if (connected) R.drawable.watch_check else R.drawable.watch,
+                            if (peerStatus == PeerStatus.Connected) {
+                                R.drawable.watch_check
+                            } else {
+                                R.drawable.watch
+                            },
                         ),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
@@ -425,13 +440,7 @@ private fun WatchStatusCard(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    text = stringResource(
-                        if (connected) {
-                            R.string.connectivity_state_connected
-                        } else {
-                            R.string.connectivity_state_disconnected
-                        },
-                    ),
+                    text = stringResource(titleRes),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )

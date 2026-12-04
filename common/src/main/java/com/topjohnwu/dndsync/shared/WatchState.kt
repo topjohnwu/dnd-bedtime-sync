@@ -1,6 +1,7 @@
 package com.topjohnwu.dndsync.shared
 
 import android.app.NotificationManager
+import java.nio.ByteBuffer
 
 sealed interface WatchState {
     data object None : WatchState
@@ -43,14 +44,25 @@ data class SetWatchState(
     val state: WatchState,
     val vibrate: Boolean = false,
 ) {
-    fun toByteArray(): ByteArray = byteArrayOf(state.toByte(), if (vibrate) 1 else 0)
+    fun toByteArray(versionCode: Long): ByteArray = ByteBuffer.allocate(PAYLOAD_SIZE_BYTES)
+        .putLong(versionCode)
+        .put(state.toByte())
+        .put(if (vibrate) 1 else 0)
+        .array()
 
     companion object {
-        fun fromByteArray(bytes: ByteArray): SetWatchState {
-            require(bytes.size >= 2) { "SetWatchState payload too short: ${bytes.size}" }
+        private const val PAYLOAD_SIZE_BYTES = 10
+
+        fun fromByteArray(bytes: ByteArray, expectedVersionCode: Long): SetWatchState {
+            val buffer = unwrapVersionedPayload(
+                bytes = bytes,
+                expectedSize = PAYLOAD_SIZE_BYTES,
+                expectedVersionCode = expectedVersionCode,
+                name = "SetWatchState",
+            )
             return SetWatchState(
-                state = WatchState.fromByte(bytes[0]),
-                vibrate = bytes[1].toInt() != 0,
+                state = WatchState.fromByte(buffer.get()),
+                vibrate = buffer.get().toInt() != 0,
             )
         }
     }
@@ -59,12 +71,39 @@ data class SetWatchState(
 data class WatchStateReport(
     val state: WatchState,
 ) {
-    fun toByteArray(): ByteArray = byteArrayOf(state.toByte())
+    fun toByteArray(versionCode: Long): ByteArray = ByteBuffer.allocate(PAYLOAD_SIZE_BYTES)
+        .putLong(versionCode)
+        .put(state.toByte())
+        .array()
 
     companion object {
-        fun fromByteArray(bytes: ByteArray): WatchStateReport {
-            require(bytes.isNotEmpty()) { "WatchStateReport payload is empty" }
-            return WatchStateReport(state = WatchState.fromByte(bytes[0]))
+        private const val PAYLOAD_SIZE_BYTES = 9
+
+        fun fromByteArray(bytes: ByteArray, expectedVersionCode: Long): WatchStateReport {
+            val buffer = unwrapVersionedPayload(
+                bytes = bytes,
+                expectedSize = PAYLOAD_SIZE_BYTES,
+                expectedVersionCode = expectedVersionCode,
+                name = "WatchStateReport",
+            )
+            return WatchStateReport(state = WatchState.fromByte(buffer.get()))
         }
     }
+}
+
+private fun unwrapVersionedPayload(
+    bytes: ByteArray,
+    expectedSize: Int,
+    expectedVersionCode: Long,
+    name: String,
+): ByteBuffer {
+    require(bytes.size == expectedSize) {
+        "$name payload has unexpected size: ${bytes.size} (expected $expectedSize)"
+    }
+    val buffer = ByteBuffer.wrap(bytes)
+    val versionCode = buffer.long
+    require(versionCode == expectedVersionCode) {
+        "Version mismatch: peer=$versionCode expected=$expectedVersionCode"
+    }
+    return buffer
 }

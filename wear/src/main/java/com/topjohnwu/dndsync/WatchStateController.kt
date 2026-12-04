@@ -72,7 +72,8 @@ class WatchStateController(context: Context) {
         WearPeerClient.sendMessage(
             context = appContext,
             path = SyncConstants.REPORT_STATE_PATH,
-            data = WatchStateReport(state).toByteArray(),
+            data = WatchStateReport(state)
+                .toByteArray(WearPeerClient.getLocalVersionCode(appContext)),
         )
     }
 

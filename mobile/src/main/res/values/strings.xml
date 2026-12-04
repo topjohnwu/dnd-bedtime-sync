@@ -4,9 +4,12 @@
     <!-- Status & Permissions -->
     <string name="connectivity_state_connected">Watch connected</string>
     <string name="connectivity_state_disconnected">Watch disconnected</string>
+    <string name="connectivity_state_version_mismatch">Version mismatch</string>
     <string name="status_ready_to_sync">Ready to sync DND and Bedtime</string>
     <string name="status_permission_needed">Grant notification access below to start syncing</string>
     <string name="status_watch_disconnected_hint">Tap to check connection with your watch</string>
+    <string name="status_watch_update_required">Update the watch app to continue syncing</string>
+    <string name="status_phone_update_required">Update the phone app to continue syncing</string>
     <string name="refresh_connection">Refresh connection</string>
     <string name="notifications_permission_title">Notification access required</string>
     <string name="notifications_permission_banner_desc">Allow notification access so DND Sync can read and sync DND and Bedtime states.</string>

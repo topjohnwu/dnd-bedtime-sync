@@ -36,10 +36,12 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
+import com.topjohnwu.dndsync.shared.PeerStatus
 import com.topjohnwu.dndsync.shared.R as SharedR
 import com.topjohnwu.dndsync.shared.SyncConstants
 import com.topjohnwu.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -52,32 +54,38 @@ fun MainScreen() {
     var secureSettingsPermissionGranted by remember {
         mutableStateOf(checkSecureSettingsPermission(context))
     }
-    var isConnected by remember { mutableStateOf(false) }
+    var peerStatus by remember { mutableStateOf(PeerStatus.Disconnected) }
+    var peerStatusJob by remember { mutableStateOf<Job?>(null) }
 
     fun refreshPermissions() {
         dndPermissionGranted = checkDndPermission(context)
         secureSettingsPermissionGranted = checkSecureSettingsPermission(context)
     }
 
+    fun refreshPeerStatus() {
+        peerStatusJob?.cancel()
+        peerStatusJob = coroutineScope.launch {
+            peerStatus = WearPeerClient.checkPeerStatus(context)
+        }
+    }
+
     LifecycleResumeEffect(Unit) {
         refreshPermissions()
-        val job = coroutineScope.launch {
-            isConnected = WearPeerClient.isPeerConnected(context)
-        }
+        refreshPeerStatus()
         onPauseOrDispose {
-            job.cancel()
+            peerStatusJob?.cancel()
         }
     }
 
     DisposableEffect(context) {
         val capabilityClient = Wearable.getCapabilityClient(context)
         val listener = CapabilityClient.OnCapabilityChangedListener { info ->
-            if (info.nodes.isNotEmpty()) {
-                isConnected = true
+            if (info.nodes.isEmpty()) {
+                peerStatusJob?.cancel()
+                peerStatusJob = null
+                peerStatus = PeerStatus.Disconnected
             } else {
-                coroutineScope.launch {
-                    isConnected = WearPeerClient.isPeerConnected(context)
-                }
+                refreshPeerStatus()
             }
         }
         capabilityClient.addListener(listener, SyncConstants.DND_SYNC_CAPABILITY)
@@ -178,16 +186,19 @@ fun MainScreen() {
                 }
 
                 item {
+                    val isConnected = peerStatus == PeerStatus.Connected
+                    val phoneStatusText = stringResource(
+                        when (peerStatus) {
+                            PeerStatus.Connected -> R.string.phone_connected
+                            PeerStatus.Disconnected -> R.string.phone_not_connected
+                            PeerStatus.UpdatePeer -> R.string.phone_update_required
+                            PeerStatus.UpdateLocal -> R.string.watch_update_required
+                        },
+                    )
                     StatusButton(
                         title = stringResource(R.string.phone_title),
                         isAvailable = isConnected,
-                        description = stringResource(
-                            if (isConnected) {
-                                R.string.phone_connected
-                            } else {
-                                R.string.phone_not_connected
-                            },
-                        ),
+                        description = phoneStatusText,
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -201,20 +212,12 @@ fun MainScreen() {
                                         R.drawable.mobile_off
                                     },
                                 ),
-                                contentDescription = stringResource(
-                                    if (isConnected) {
-                                        R.string.phone_connected
-                                    } else {
-                                        R.string.phone_not_connected
-                                    },
-                                ),
+                                contentDescription = phoneStatusText,
                                 modifier = Modifier.size(ButtonDefaults.IconSize),
                             )
                         },
                         onClick = {
-                            coroutineScope.launch {
-                                isConnected = WearPeerClient.isPeerConnected(context)
-                            }
+                            refreshPeerStatus()
                         },
                     )
                 }

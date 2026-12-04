@@ -237,7 +237,8 @@ class SyncCoordinator private constructor(private val appContext: Context) {
         WearPeerClient.sendMessage(
             context = appContext,
             path = SyncConstants.SET_STATE_PATH,
-            data = SetWatchState(state = target, vibrate = vibrate).toByteArray(),
+            data = SetWatchState(state = target, vibrate = vibrate)
+                .toByteArray(WearPeerClient.getLocalVersionCode(appContext)),
             onBeforeSend = {
                 lastWatchState = target
                 lastCommandedWatchState = target

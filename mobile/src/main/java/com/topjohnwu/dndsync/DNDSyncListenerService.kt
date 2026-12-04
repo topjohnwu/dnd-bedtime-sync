@@ -4,11 +4,11 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.net.toUri
 import com.google.android.gms.tasks.Task
-import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.topjohnwu.dndsync.shared.SyncConstants
 import com.topjohnwu.dndsync.shared.WatchStateReport
+import com.topjohnwu.dndsync.shared.WearPeerClient
 import kotlinx.coroutines.runBlocking
 
 class DNDSyncListenerService : WearableListenerService() {
@@ -26,7 +26,10 @@ class DNDSyncListenerService : WearableListenerService() {
 
             messageEvent.path.equals(SyncConstants.REPORT_STATE_PATH, ignoreCase = true) -> {
                 val report = runCatching {
-                    WatchStateReport.fromByteArray(messageEvent.data)
+                    WatchStateReport.fromByteArray(
+                        messageEvent.data,
+                        WearPeerClient.getLocalVersionCode(this),
+                    )
                 }.getOrElse { e ->
                     Log.e(TAG, "Failed to deserialize WatchStateReport", e)
                     return
@@ -47,8 +50,7 @@ class DNDSyncListenerService : WearableListenerService() {
 
     override fun onRequest(nodeId: String, path: String, data: ByteArray): Task<ByteArray>? {
         if (path.equals(SyncConstants.PING_PATH, ignoreCase = true)) {
-            Log.d(TAG, "onRequest: ping from $nodeId")
-            return Tasks.forResult(byteArrayOf(1))
+            return WearPeerClient.handleHandshakeRequest(this, nodeId, data)
         }
         return super.onRequest(nodeId, path, data)
     }

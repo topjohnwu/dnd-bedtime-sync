@@ -17,4 +17,6 @@
     <string name="phone_title">Phone</string>
     <string name="phone_connected">Connected</string>
     <string name="phone_not_connected">Disconnected</string>
+    <string name="phone_update_required">Update phone app</string>
+    <string name="watch_update_required">Update watch app</string>
 </resources>

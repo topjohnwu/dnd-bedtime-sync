@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
+import com.topjohnwu.dndsync.shared.PeerStatus
 import com.topjohnwu.dndsync.shared.PreferenceKeys
 import com.topjohnwu.dndsync.shared.SyncConstants
 import com.topjohnwu.dndsync.shared.WearPeerClient
@@ -63,21 +64,22 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val canPostTriggerNotifications: StateFlow<Boolean> =
         _canPostTriggerNotifications.asStateFlow()
 
-    private val _connectivityState = MutableStateFlow(false)
-    val connectivityState: StateFlow<Boolean> = _connectivityState.asStateFlow()
+    private val _peerStatus = MutableStateFlow(PeerStatus.Disconnected)
+    val peerStatus: StateFlow<PeerStatus> = _peerStatus.asStateFlow()
 
     private val _routineTestState = MutableStateFlow(RoutineTestState.Idle)
     val routineTestState: StateFlow<RoutineTestState> = _routineTestState.asStateFlow()
 
+    private var peerStatusJob: Job? = null
     private var routineTestJob: Job? = null
 
     private val capabilityListener = CapabilityClient.OnCapabilityChangedListener { info ->
-        if (info.nodes.isNotEmpty()) {
-            _connectivityState.value = true
+        if (info.nodes.isEmpty()) {
+            peerStatusJob?.cancel()
+            peerStatusJob = null
+            _peerStatus.value = PeerStatus.Disconnected
         } else {
-            viewModelScope.launch {
-                updateConnectivityState()
-            }
+            refreshPeerStatus()
         }
     }
 
@@ -94,13 +96,18 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         _hasNotificationAccess.value = checkNotificationAccess()
         _canPostTriggerNotifications.value =
             SamsungRoutineHelper.canPostTriggerNotifications(app)
-        viewModelScope.launch {
-            updateConnectivityState()
-        }
+        refreshPeerStatus()
     }
 
-    suspend fun updateConnectivityState() {
-        _connectivityState.value = WearPeerClient.isPeerConnected(app)
+    private fun refreshPeerStatus(): Job {
+        peerStatusJob?.cancel()
+        return viewModelScope.launch {
+            _peerStatus.value = WearPeerClient.checkPeerStatus(app)
+        }.also { peerStatusJob = it }
+    }
+
+    suspend fun updatePeerStatus() {
+        refreshPeerStatus().join()
     }
 
     fun setPreference(key: PreferenceKeys, value: Boolean) {
