@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">DNDSync</string>
-
     <!-- Preference Titles -->
     <string name="permission_header">Permissions</string>
     <string name="granted">Granted</string>

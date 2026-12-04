@@ -38,6 +38,25 @@ val customKeystoreFile = keystorePath?.let { rootProject.file(it) }
 subprojects {
     plugins.withId("com.android.application") {
         extensions.configure<ApplicationExtension> {
+            namespace = "com.topjohnwu.dndsync"
+            compileSdk {
+                version = release(37) {
+                    minorApiLevel = 1
+                }
+            }
+
+            defaultConfig {
+                applicationId = "com.topjohnwu.dndsync"
+                minSdk = 30
+                // Android 15 / Wear OS 6 (API 35+) restricts NotificationManager.setInterruptionFilter()
+                // to an app-owned implicit AutomaticZenRule, preventing bidirectional sync from turning
+                // off manually enabled global DND. Keep targetSdk at 34 for full bidirectional DND sync.
+                @Suppress("ExpiredTargetSdkVersion", "OldTargetApi")
+                targetSdk = 34
+                versionCode = 5
+                versionName = "3.2"
+            }
+
             if (hasSigningConfig) {
                 signingConfigs {
                     create("custom") {
@@ -57,7 +76,19 @@ subprojects {
                 }
                 getByName("release") {
                     signingConfig = activeSigningConfig
+                    isMinifyEnabled = true
+                    isShrinkResources = true
+                    proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
                 }
+            }
+
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_21
+                targetCompatibility = JavaVersion.VERSION_21
+            }
+
+            buildFeatures {
+                compose = true
             }
         }
     }

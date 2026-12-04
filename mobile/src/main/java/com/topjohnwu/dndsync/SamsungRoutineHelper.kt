@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import com.topjohnwu.dndsync.shared.R as SharedR
 import java.io.File
 import java.io.FileOutputStream
 import java.security.SecureRandom
@@ -192,7 +193,7 @@ object SamsungRoutineHelper {
         val keyword = if (enableSleep) KEYWORD_BEDTIME_ON else KEYWORD_BEDTIME_OFF
         val notification = NotificationCompat.Builder(context, ROUTINE_TRIGGER_CHANNEL_ID)
             .setSmallIcon(R.drawable.bedtime)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(context.getString(SharedR.string.app_name))
             .setContentText(keyword)
             .setSilent(true)
             .setLocalOnly(true)
@@ -208,19 +209,10 @@ object SamsungRoutineHelper {
 
     private fun getRoutinesSigningKey(context: Context): String? =
         runCatching {
-            val packageManager = context.packageManager
-            val rawSignature = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                packageManager.getPackageInfo(
-                    SAMSUNG_ROUTINES_PACKAGE,
-                    PackageManager.GET_SIGNING_CERTIFICATES,
-                ).signingInfo?.apkContentsSigners?.firstOrNull()?.toCharsString()
-            } else {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(
-                    SAMSUNG_ROUTINES_PACKAGE,
-                    PackageManager.GET_SIGNATURES,
-                ).signatures?.firstOrNull()?.toCharsString()
-            }
+            val rawSignature = context.packageManager.getPackageInfo(
+                SAMSUNG_ROUTINES_PACKAGE,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            ).signingInfo?.apkContentsSigners?.firstOrNull()?.toCharsString()
             rawSignature?.take(32)?.takeIf { it.length == 32 }
         }.getOrNull()
 

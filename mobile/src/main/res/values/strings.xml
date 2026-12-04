@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">DND Sync</string>
     <string name="open_github">Open GitHub repository</string>
 
     <!-- Status & Permissions -->
