@@ -1,6 +1,7 @@
 package com.topjohnwu.dndsync
 
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -44,11 +45,28 @@ class DNDNotificationService : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
-        wellbeingBedtimeActive = runCatching {
-            activeNotifications.any { sbn ->
-                isWindDownNotification(sbn) && sbn.notification.actions?.size == 2
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Filter out unnecessary notification IPCs at the OS level while keeping
+            // onInterruptionFilterChanged(). Manifest filter metadata is intentionally omitted
+            // so migrateNotificationFilter() can choose per-device defaults (it only applies
+            // when all types are still allowed).
+            val filterTypes = if (SamsungRoutineHelper.isSamsungDevice) {
+                0
+            } else {
+                FLAG_FILTER_TYPE_SILENT or FLAG_FILTER_TYPE_ONGOING
             }
-        }.getOrDefault(false)
+            migrateNotificationFilter(filterTypes, emptyList())
+        }
+
+        wellbeingBedtimeActive = if (SamsungRoutineHelper.isSamsungDevice) {
+            false
+        } else {
+            runCatching {
+                activeNotifications.any { sbn ->
+                    isWindDownNotification(sbn) && sbn.notification.actions?.size == 2
+                }
+            }.getOrDefault(false)
+        }
 
         registerSamsungModeObserver()
 
@@ -91,7 +109,7 @@ class DNDNotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!isWindDownNotification(sbn)) return
+        if (SamsungRoutineHelper.isSamsungDevice || !isWindDownNotification(sbn)) return
 
         // Depending on the number of actions, bedtime mode is either active or paused:
         // * 2 actions ("Pause" and "Turn off") -> bedtime ON
@@ -111,7 +129,7 @@ class DNDNotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (!isWindDownNotification(sbn)) return
+        if (SamsungRoutineHelper.isSamsungDevice || !isWindDownNotification(sbn)) return
 
         wellbeingBedtimeActive = false
         val bedtimeActive = currentBedtimeActive()
