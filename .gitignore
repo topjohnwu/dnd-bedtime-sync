@@ -22,3 +22,7 @@ local.properties
 /wear/release/
 /mobile/release/
 /.kotlin
+/signing.properties
+*.jks
+*.keystore
+*.p12

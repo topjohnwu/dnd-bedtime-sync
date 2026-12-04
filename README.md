@@ -88,10 +88,11 @@ All settings are configured in the mobile app:
 
 ## Developing
 
+Both `:mobile` and `:wear` must be signed with the **same keystore** for Play Services Wear OS Data Layer communication to work.
+
+- **Custom signing:** Copy [`signing.properties.sample`](signing.properties.sample) to `signing.properties` to sign both `debug` and `release` APKs for `:mobile` and `:wear` with your keystore. Otherwise, both build types fall back to Gradle's shared debug keystore automatically.
 - **Build debug APKs:** `./gradlew assembleDebug`
-  - Both `:mobile` and `:wear` use Gradle's default debug keystore automatically, so they share the same signing certificate required by Play Services Wear OS Data Layer.
-- **Build release APKs:** `./gradlew assembleRelease`
-  - Release builds use R8 code minification and resource shrinking and output unsigned APKs. Sign both APKs with the **same keystore** before installing.
+- **Build release APKs:** `./gradlew assembleRelease` (uses R8 code minification and resource shrinking)
 - **Run Android Lint:** `./gradlew lint`
 - **Architecture:**
   - `:common`: Zero-dependency shared contract (`WatchState`, `SetWatchState`, `WatchStateReport`, shared icons and `wear.xml` capability).
