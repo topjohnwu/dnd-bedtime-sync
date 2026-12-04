@@ -53,8 +53,8 @@ subprojects {
                 // off manually enabled global DND. Keep targetSdk at 34 for full bidirectional DND sync.
                 @Suppress("ExpiredTargetSdkVersion", "OldTargetApi")
                 targetSdk = 34
-                versionCode = 5
-                versionName = "3.2"
+                versionCode = 6
+                versionName = "4.0"
             }
 
             if (hasSigningConfig) {
