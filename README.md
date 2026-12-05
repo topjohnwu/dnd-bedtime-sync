@@ -17,9 +17,10 @@ This app synchronizes **Do Not Disturb** (_DND_) and **Bedtime mode** (from [Dig
 
 ### Confirmed Devices
 
+- Samsung Galaxy Z TriFold (_Android 17_) paired with Pixel Watch 5 (_Wear OS 7.1_)
+- Android emulator (_Android 17_) paired with Wear OS emulator (_Wear OS 7_)
 - Nothing Phone (1) (_Android 13_) paired with Galaxy Watch 4 (_40mm_, _Wear OS 4.0_)
 - OnePlus Nord N30 5G (_Android 14_) paired with Pixel Watch 1 (_Wear OS 5_)
-- Android emulator (_Android 17_) paired with Wear OS emulator (_Wear OS 7_)
 
 ## Setup
 
