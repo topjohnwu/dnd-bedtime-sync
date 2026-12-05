@@ -34,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,7 +74,6 @@ import com.topjohnwu.dndsync.shared.PreferenceKeys
 import com.topjohnwu.dndsync.shared.R as SharedR
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val context = LocalContext.current
@@ -320,7 +318,6 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     )
                     AnimatedVisibility(visible = sleepSyncActive) {
                         RoutineImportCard(
-                            position = GroupPosition.Bottom,
                             testState = routineTestState,
                             onImportSleepOn = { importRoutine(enableSleep = true) },
                             onImportSleepOff = { importRoutine(enableSleep = false) },
@@ -638,14 +635,13 @@ private fun SwitchSettingItem(
 
 @Composable
 private fun RoutineImportCard(
-    position: GroupPosition,
     testState: RoutineTestState,
     onImportSleepOn: () -> Unit,
     onImportSleepOff: () -> Unit,
     onTestTriggers: () -> Unit,
 ) {
     Surface(
-        shape = groupShape(position),
+        shape = groupShape(GroupPosition.Bottom),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {

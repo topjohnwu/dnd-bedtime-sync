@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 enum class RoutineTestState {
     Idle,
@@ -154,7 +156,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
 
-                delay(ROUTINE_TEST_SETTLE_DELAY_MS)
+                delay(ROUTINE_TEST_SETTLE_DELAY)
 
                 restoreAttempted = true
                 if (!withContext(Dispatchers.IO) {
@@ -190,7 +192,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun awaitSamsungSleepMode(targetActive: Boolean): Boolean =
-        withTimeoutOrNull(ROUTINE_TEST_TIMEOUT_MS) {
+        withTimeoutOrNull(ROUTINE_TEST_TIMEOUT) {
             callbackFlow {
                 val resolver = app.contentResolver
                 val observer = object : ContentObserver(null) {
@@ -245,7 +247,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        private const val ROUTINE_TEST_TIMEOUT_MS = 3_000L
-        private const val ROUTINE_TEST_SETTLE_DELAY_MS = 400L
+        private val ROUTINE_TEST_TIMEOUT = 3.seconds
+        private val ROUTINE_TEST_SETTLE_DELAY = 400.milliseconds
     }
 }

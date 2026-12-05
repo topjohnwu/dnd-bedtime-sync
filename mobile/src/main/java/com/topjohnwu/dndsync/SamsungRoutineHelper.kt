@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.topjohnwu.dndsync.shared.R as SharedR
@@ -36,10 +37,13 @@ object SamsungRoutineHelper {
 
     private object RoutineSerializer {
         val moshi: Moshi = Moshi.Builder().build()
-        val headerAdapter = moshi.adapter(RoutineFileHeader::class.java)
-        val footerAdapter = moshi.adapter(RoutineFileFooter::class.java)
-        val routineAdapter = moshi.adapter(JsonRoutine::class.java)
-        val stringListAdapter = moshi.adapter<List<String>>(
+        val headerAdapter: JsonAdapter<RoutineFileHeader> =
+            moshi.adapter(RoutineFileHeader::class.java)
+        val footerAdapter: JsonAdapter<RoutineFileFooter> =
+            moshi.adapter(RoutineFileFooter::class.java)
+        val routineAdapter: JsonAdapter<JsonRoutine> =
+            moshi.adapter(JsonRoutine::class.java)
+        val stringListAdapter: JsonAdapter<List<String>> = moshi.adapter(
             Types.newParameterizedType(List::class.java, String::class.java),
         )
     }

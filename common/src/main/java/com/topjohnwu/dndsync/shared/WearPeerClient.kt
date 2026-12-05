@@ -15,6 +15,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 enum class PeerStatus {
     Disconnected,
@@ -26,7 +27,7 @@ enum class PeerStatus {
 /** Shared Wear Data Layer messaging and peer-handshake helper. */
 object WearPeerClient {
     private const val TAG = "WearPeerClient"
-    private const val PING_TIMEOUT_MS = 3_000L
+    private val PING_TIMEOUT = 3.seconds
 
     @Volatile
     private var cachedVersionCode: Long? = null
@@ -133,7 +134,7 @@ object WearPeerClient {
         nodeId: String,
         localVersion: Long,
         localBytes: ByteArray,
-    ): PeerStatus? = withTimeoutOrNull(PING_TIMEOUT_MS) {
+    ): PeerStatus? = withTimeoutOrNull(PING_TIMEOUT) {
         try {
             val response = messageClient
                 .sendRequest(nodeId, SyncConstants.PING_PATH, localBytes)

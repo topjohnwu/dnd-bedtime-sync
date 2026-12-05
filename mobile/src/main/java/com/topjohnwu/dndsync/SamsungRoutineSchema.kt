@@ -29,6 +29,7 @@ internal enum class RoutineFileVersion {
     V2_0,
 }
 
+@Suppress("unused")
 @JsonClass(generateAdapter = false)
 internal enum class DataFormatType {
     UNKNOWN,
@@ -36,12 +37,14 @@ internal enum class DataFormatType {
     BACKUP,
 }
 
+@Suppress("unused")
 @JsonClass(generateAdapter = false)
 internal enum class ConditionCombinationType {
     AND,
     OR,
 }
 
+@Suppress("unused")
 @JsonClass(generateAdapter = false)
 internal enum class ScheduledEndTimeType {
     UNTIL_STOP_MANUALLY,
@@ -52,6 +55,7 @@ internal enum class ScheduledEndTimeType {
     UNTIL_LEAVING_LOCATION_ONCE,
 }
 
+@Suppress("unused")
 @JsonClass(generateAdapter = false)
 internal enum class ValueType {
     UNKNOWN,
@@ -114,7 +118,7 @@ internal enum class ConditionTag(
     // @Json(name = "mobile_data") MobileData(),
     // @Json(name = "mode_condition") ModeActive(),
     // @Json(name = "nfc_tagged_v3") NfcTagged(),
-    @Json(name = "notification_with_keyword_v3") NotificationReceived(),
+    @Json(name = "notification_with_keyword_v3") NotificationReceived,
     // @Json(name = "sleep_schedule") SleepSchedule(),
     // @Json(name = "ringer_mode_v3") SoundMode(),
     // @Json(name = "specific_time_v3") SpecificTime(),
@@ -274,7 +278,7 @@ internal enum class ActionTag(
     // @Json(name = "show_image") ShowImage(),
     // @Json(name = "show_wifi_qr_code") ShowWifiQrCode(),
     // @Json(name = "spotify_playlist_v3") SpotifyPlaylists(),
-    @Json(name = "mode_action") TurnOnMode(),
+    @Json(name = "mode_action") TurnOnMode,
     // @Json(name = "vibrate_once") VibrateOnce(),
     // @Json(name = "video_enhancer_v3") VideoBrightness(),
     // @Json(name = "delay_action") WaitBeforeNextAction(),
@@ -485,11 +489,13 @@ internal enum class ParamKey {
     // @Json(name = "mode_name") MODE_NAME,
 }
 
+@Suppress("unused")
 internal enum class KeywordMatchOperator(val value: String) {
     ANY("any_match_operator"),
     ALL("all_match_operator"),
 }
 
+@Suppress("unused")
 internal enum class PresetModeUuid(val id: Long) {
     BEDTIME(100L),
     DRIVING(101L),
